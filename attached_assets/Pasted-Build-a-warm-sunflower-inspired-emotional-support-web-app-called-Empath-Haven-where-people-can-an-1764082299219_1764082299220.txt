@@ -1,0 +1,76 @@
+Build a warm, sunflower-inspired emotional support web app called "Empath Haven" where people can anonymously talk with caring strangers, draw together, and journal privately.
+Core Vibe: Sunflower Field at Golden Hour
+Think: Van Gogh's sunflowers meet a cozy therapy space. Warm, hopeful, earthy, alive—not sterile or corporate. This should feel like being wrapped in a soft yellow blanket while someone listens without judgment.
+The design should feel handmade and human—like an artist friend built this with love, not like a startup built it for metrics.
+Color Palette (Sunflower Edition)
+Primary Colors:
+
+Sunflower Gold: #FFD666 (main accent, buttons, highlights)
+Warm Cream: #FFF8E7 (backgrounds, cards)
+Honey Amber: #FFAB40 (hover states, active elements)
+Soft Terracotta: #E89F71 (secondary accents)
+Sage Green: #9FBC8F (calming elements, success states)
+
+Neutral Base:
+
+Deep Earth: #3A2E28 (primary text, dark mode base)
+Warm Gray: #6B5D57 (secondary text)
+Parchment: #FAF4E8 (light backgrounds)
+
+Accent Touches:
+
+Sky Blue: #A8DADC (for scribble room hints)
+Gentle Peach: #FFB5A0 (for emotional warmth)
+
+Dark Mode (Evening Sunflower Field):
+
+Background: #2A2419 (rich dark soil)
+Cards: #3D342A (warm dark)
+Text: #F5E6D3 (cream text on dark)
+Accents: Keep sunflower gold, slightly desaturated
+
+Typography Feel
+DON'T use: Poppins, Inter, anything too clean/corporate
+DO use:
+
+Headings: Something with character but readable—"DM Serif Display", "Playfair Display", or "Spectral"
+Body: Warm and friendly—"Karla", "Outfit", "Space Grotesk"
+Accent/Quotes: Something handwritten-ish—"Caveat" or "Kalam" for emotional quotes
+
+Type styling:
+
+NOT everything bolded and centered
+Use comfortable line-height (1.7 for body text)
+Let text breathe—generous margins
+Occasional hand-drawn underlines or highlights (CSS, not actual images)
+
+Visual Design Philosophy
+What Makes It Feel Human:
+
+Imperfect shapes - Buttons have slightly organic border-radius, not perfect circles
+Subtle textures - Canvas grain, paper texture on cards (CSS noise/SVG patterns)
+Hand-drawn touches - Wavy underlines, sketchy borders using SVG paths
+Organic spacing - Not everything aligned to a strict 8px grid
+Playful micro-interactions - Elements bounce gently, fade softly, wobble slightly on hover
+
+Specific Design Patterns:
+Cards should look like:
+
+Warm paper with soft shadows
+Slightly rounded but not pill-shaped
+Maybe a subtle torn-edge effect on one corner (CSS clip-path)
+Soft glow on hover, like sunlight hitting them
+
+Buttons should feel like:
+
+Pressed clay or warm wax
+Slight 3D depth (not flat, not glossy)
+When hovered: lift slightly + warm glow
+When clicked: squish down gently (scale transform)
+
+Backgrounds:
+
+NOT solid colors
+Use subtle gradients (cream → light gold)
+Add grain texture overlay (CSS noise)
+Occasional organic blob shapes in background (SVG)
