@@ -8,6 +8,7 @@ import { createServer as createViteServer, createLogger } from "vite";
 
 import viteConfig from "../vite.config";
 import runApp from "./app";
+import { setupSocketServer } from "./socket";
 
 export async function setupVite(app: Express, server: Server) {
   const viteLogger = createLogger();
@@ -59,5 +60,11 @@ export async function setupVite(app: Express, server: Server) {
 }
 
 (async () => {
-  await runApp(setupVite);
+  await runApp(async (app, server) => {
+    // Setup Socket.io
+    setupSocketServer(server);
+
+    // Setup Vite
+    await setupVite(app, server);
+  });
 })();
