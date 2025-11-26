@@ -1,0 +1,265 @@
+Empath Haven - Off-Chain Architecture
+🎯 Philosophy: Blockchain for Trust, Not Everything
+On-Chain (Aptos):              Off-Chain (Your Backend):
+─────────────────              ──────────────────────────
+✅ User profiles               ✅ Room definitions
+✅ Reputation scores           ✅ Matching queue
+✅ NFT minting                 ✅ Session state
+✅ Note hashes (optional)      ✅ Chat messages
+                               ✅ Canvas strokes
+                               ✅ Voice/video
+                               ✅ Encrypted notes content
+📊 Complete Data Flow
+1. User Creates Profile
+User                    Frontend                 Blockchain
+─────────────────────────────────────────────────────────────
+Connect wallet    →   Check profile_exists()
+                                                    ↓
+                      [No profile]            View call (FREE)
+                                                    ↓
+Fill form         →   Sign transaction        
+"MidnightFern"                                      ↓
+Avatar: 🌙                                    create_profile()
+                                              Cost: ~$0.01
+                                                    ↓
+                      ← Profile created!      Profile stored
+No backend needed - Direct wallet → blockchain.
+2. Joining a Room & Matching
+User              Frontend         Backend              Redis
+─────────────────────────────────────────────────────────────
+Select room   →   POST /join
+"Work Stress"                 →   Get reputation     
+                                  from blockchain
+                                        ↓
+                                  Add to queue    →  ZADD queue:1
+                                  (sorted by rep)    {user:score}
+                                        ↓
+                                  Find match?
+                                  (similar score)
+                                        ↓
+                                  [Match found!]
+                                        ↓
+                                  Create session  →  SET session:{id}
+                                  sessionId: 12345   {user1, user2}
+                                        ↓
+WebSocket open ←  Send match data
+Partner: 🐋        {sessionId, partnerId}
+                                        ↓
+Start chat                        Delete from queue
+Backend Matching Service (Node.js example):
+javascript// Simple matching algorithm
+class MatchingService {
+  async findMatch(userId, roomId, userScore) {
+    const queueKey = `queue:${roomId}`;
+    
+    // Get users with similar score (±100 points)
+    const candidates = await redis.zrangebyscore(
+      queueKey,
+      userScore - 100,
+      userScore + 100,
+      'LIMIT', 0, 10
+    );
+    
+    if (candidates.length > 0) {
+      // Match with first candidate
+      const partnerId = candidates[0];
+      await redis.zrem(queueKey, partnerId);
+      
+      // Create session
+      const sessionId = Date.now();
+      await redis.setex(
+        `session:${sessionId}`,
+        900, // 15 min TTL
+        JSON.stringify({
+          roomId,
+          user1: userId,
+          user2: partnerId,
+          startedAt: Date.now()
+        })
+      );
+      
+      return { sessionId, partnerId };
+    }
+    
+    // No match yet - add to queue
+    await redis.zadd(queueKey, userScore, userId);
+    return null;
+  }
+}
+3. During Session (All Off-Chain)
+User 1                WebSocket Server               User 2
+────────────────────────────────────────────────────────────
+Type: "Hi"      →    Validate session
+                     Forward message          →     Receive: "Hi"
+
+                                               ←     Type: "Hello!"
+Receive: "Hello" ←   Forward message
+
+[8 minutes pass - all messages stay off-chain, no blockchain calls]
+
+Click "End"     →    Mark session ended
+                     Send both users to
+                     feedback screen
+WebSocket Server (Simple):
+javascriptio.on('connection', (socket) => {
+  socket.on('join_session', async (sessionId) => {
+    const session = await redis.get(`session:${sessionId}`);
+    if (!session) return socket.emit('error', 'Invalid session');
+    
+    socket.join(sessionId);
+    socket.sessionId = sessionId;
+  });
+  
+  socket.on('message', (msg) => {
+    // Forward to other user in session (no storage)
+    socket.to(socket.sessionId).emit('message', {
+      text: msg.text,
+      timestamp: Date.now()
+    });
+  });
+  
+  socket.on('session_end', async () => {
+    io.to(socket.sessionId).emit('show_feedback');
+  });
+});
+4. Submit Feedback (Only Blockchain Call)
+User              Frontend           Blockchain
+───────────────────────────────────────────────
+Rate partner  →   Sign transaction
+💜 Supported                            ↓
+                                  submit_feedback()
+                                  Cost: ~$0.01
+                                        ↓
+                  ← Confirmed!    Reputation updated
+                                  Session count++
+Frontend Code:
+typescriptasync function submitFeedback(
+  partnerId: string,
+  feedbackType: number,
+  sessionId: number
+) {
+  try {
+    const tx = await signAndSubmitTransaction({
+      function: `${MODULE}::core::submit_feedback`,
+      type_arguments: [],
+      arguments: [
+        partnerId,
+        feedbackType,
+        sessionId
+      ]
+    });
+    
+    await waitForTransaction(tx.hash);
+    
+    // Done! Reputation updated on-chain
+    router.push('/home');
+  } catch (err) {
+    console.error('Failed to submit feedback:', err);
+  }
+}
+5. Scribble Room Flow
+User 1             Canvas Sync Server            User 2
+──────────────────────────────────────────────────────────
+Draw stroke   →   Broadcast to partner     →    Render stroke
+{x, y, color}                                    {x, y, color}
+
+                                            ←    Draw stroke
+Render stroke ←   Broadcast                     {x2, y2, color2}
+
+[Session ends]
+
+Upload canvas →   POST /upload
+to IPFS                 ↓
+                  Pinata.upload()
+                        ↓
+              ← ipfs://Qm...
+
+Want to mint? →   Sign transaction
+                        ↓
+                  mint_scribble()          ← Partner can also
+                  Cost: ~$0.05                mint separately
+                        ↓
+NFT minted!  ←   Token in wallet
+Canvas Sync (Simple WebSocket):
+javascript// No storage needed - just relay strokes
+socket.on('draw', (stroke) => {
+  socket.to(socket.sessionId).emit('draw', stroke);
+});
+
+// At end, canvas exists only in clients
+// Upload to IPFS only if users want to mint
+6. Private Notes (Mostly Client-Side)
+User                Frontend              Browser           Blockchain
+──────────────────────────────────────────────────────────────────────
+Write note    →   Encrypt with key
+"Today helped"    derived from wallet
+                        ↓
+                  Store in IndexedDB  →  Save locally
+                                         (encrypted)
+                        ↓
+                  Want verification?
+                  
+[Yes]                   ↓
+                  Hash encrypted content
+                        ↓
+                  Sign transaction
+                                                              ↓
+                                                        add_note_hash()
+                                                        Cost: ~$0.01
+                                                              ↓
+                  ← Hash stored on-chain
+
+[Read later]            ↓
+                  Read from IndexedDB →  Get encrypted
+                        ↓
+                  Decrypt with wallet key
+                        ↓
+Display note  ←   Plaintext
+Encryption Implementation:
+typescript// Derive key from wallet signature
+async function getNoteKey(): Promise<string> {
+  const message = "empath_notes_encryption_key_v1";
+  const signature = await wallet.signMessage({ message });
+  return CryptoJS.SHA256(signature.signature).toString();
+}
+
+// Encrypt note
+async function saveNote(content: string, sessionId: number) {
+  const key = await getNoteKey();
+  const encrypted = CryptoJS.AES.encrypt(content, key).toString();
+  
+  // Save locally
+  await localDB.put('notes', {
+    sessionId,
+    encrypted,
+    timestamp: Date.now()
+  });
+  
+  // Optional: Store hash on-chain
+  const wantVerification = await confirmDialog(
+    "Store verification hash on-chain? (costs ~$0.01)"
+  );
+  
+  if (wantVerification) {
+    const hash = CryptoJS.SHA256(encrypted).toString();
+    await addNoteHash(sessionId, hash);
+  }
+}
+
+// Decrypt note
+async function readNote(sessionId: number): Promise<string> {
+  const note = await localDB.get('notes', sessionId);
+  const key = await getNoteKey();
+  const decrypted = CryptoJS.AES.decrypt(note.encrypted, key);
+  return decrypted.toString(CryptoJS.enc.Utf8);
+}
+🗄️ Backend Stack (Minimal)
+Tech Choices
+Component              Technology         Why?
+─────────────────────────────────────────────────────────
+API Server            Node.js/Express    Simple, fast
+Matching Queue        Redis              In-memory, sorted sets
+Real-time Sync        Socket.io          WebSocket + fallbacks
+Canvas/Voice          WebRTC             Peer-to-peer
+IPFS Gateway          Pinata             Managed, reliable
+Database (optional)   PostgreSQL         Analytics only
