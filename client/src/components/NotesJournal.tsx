@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, Plus, Lock } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { notesService } from "@/lib/notes";
 
 interface Note {
   id: string;
@@ -28,18 +29,26 @@ export function NotesJournal({ onBack }: NotesJournalProps) {
   const [currentNote, setCurrentNote] = useState("");
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
 
-  const handleSaveNote = () => {
+  const handleSaveNote = async () => {
     if (currentNote.trim()) {
-      const newNote: Note = {
-        id: Date.now().toString(),
-        content: currentNote,
-        timestamp: new Date(),
-        preview: currentNote.substring(0, 50) + "...",
-      };
-      setNotes([newNote, ...notes]);
-      setCurrentNote("");
-      setSelectedNoteId(null);
-      console.log("Note saved (encrypted):", currentNote);
+      const sessionId = Date.now();
+      
+      try {
+        // Save encrypted note
+        await notesService.saveNote(sessionId, currentNote);
+        
+        const newNote: Note = {
+          id: sessionId.toString(),
+          content: currentNote,
+          timestamp: new Date(),
+          preview: currentNote.substring(0, 50) + "...",
+        };
+        setNotes([newNote, ...notes]);
+        setCurrentNote("");
+        setSelectedNoteId(null);
+      } catch (error) {
+        console.error("Failed to save note:", error);
+      }
     }
   };
 

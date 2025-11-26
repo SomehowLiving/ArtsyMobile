@@ -5,8 +5,8 @@ import { Aptos, AptosConfig, Network, Account } from "@aptos-labs/ts-sdk";
 const config = new AptosConfig({ network: Network.TESTNET });
 export const aptos = new Aptos(config);
 
-// Your deployed module address (replace with actual after deployment)
-export const MODULE_ADDRESS = "0x..."; // TODO: Replace after deploying contract
+// Your deployed module address
+export const MODULE_ADDRESS = "0xd92600c59a919bfb90ddfc974ba6f2f82fdaacdfc716d1a565901fc2a40864f7";
 
 export interface UserProfile {
   nickname: string;

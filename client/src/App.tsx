@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ThemeProvider } from "./components/ThemeProvider";
 import { LandingPage } from "./components/LandingPage";
 import { WalletConnectModal } from "./components/WalletConnectModal";
@@ -14,7 +14,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/queryClient";
-import { WalletProvider } from "./lib/WalletContext";
+import { WalletProvider, useWallet } from "./lib/WalletContext";
+import { aptosService } from "./lib/aptos";
 
 type Screen =
   | "landing"
@@ -36,7 +37,7 @@ interface UserProfile {
   opennessScore: number;
 }
 
-function App() {
+function AppContent() {
   const [screen, setScreen] = useState<Screen>("landing");
   const [showWalletModal, setShowWalletModal] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
@@ -50,19 +51,62 @@ function App() {
     partner: string;
   } | null>(null);
 
+  const { account, connected, connect, createProfile } = useWallet();
+
+  // Load profile when wallet connects
+  useEffect(() => {
+    if (connected && account) {
+      loadProfile();
+    }
+  }, [connected, account]);
+
+  const loadProfile = async () => {
+    if (!account) return;
+    
+    try {
+      const exists = await aptosService.profileExists(account);
+      
+      if (exists) {
+        const profile = await aptosService.getProfile(account);
+        if (profile) {
+          setUserProfile({
+            wallet: account,
+            nickname: profile.nickname,
+            avatar: profile.avatarId.toString(),
+            supportScore: profile.supportScore,
+            opennessScore: profile.opennessScore,
+          });
+          setScreen("home");
+        }
+      } else {
+        setScreen("avatar");
+      }
+    } catch (error) {
+      console.error("Error loading profile:", error);
+    }
+  };
+
   const handleStart = () => {
     setShowWalletModal(true);
   };
 
-  const handleWalletConnect = (wallet: string) => {
-    setUserProfile((prev) => ({ ...prev, wallet }));
-    setScreen("avatar");
-    setShowWalletModal(false);
+  const handleWalletConnect = async (wallet: string) => {
+    try {
+      await connect();
+      setShowWalletModal(false);
+    } catch (error) {
+      console.error("Failed to connect wallet:", error);
+    }
   };
 
-  const handleAvatarComplete = (avatar: string, nickname: string) => {
-    setUserProfile((prev) => ({ ...prev, avatar, nickname }));
-    setScreen("home");
+  const handleAvatarComplete = async (avatar: string, nickname: string) => {
+    try {
+      await createProfile(nickname, parseInt(avatar));
+      setUserProfile((prev) => ({ ...prev, avatar, nickname }));
+      setScreen("home");
+    } catch (error) {
+      console.error("Failed to create profile:", error);
+    }
   };
 
   const handleNavigate = (section: "support" | "scribble" | "notes") => {
@@ -133,10 +177,8 @@ function App() {
   };
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <WalletProvider>
-        <ThemeProvider>
-          <TooltipProvider>
+    <ThemeProvider>
+      <TooltipProvider>
           {screen === "landing" && <LandingPage onStart={handleStart} />}
           
           {screen === "avatar" && (
@@ -201,8 +243,16 @@ function App() {
           />
 
           <Toaster />
-          </TooltipProvider>
-        </ThemeProvider>
+      </TooltipProvider>
+    </ThemeProvider>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <WalletProvider>
+        <AppContent />
       </WalletProvider>
     </QueryClientProvider>
   );
