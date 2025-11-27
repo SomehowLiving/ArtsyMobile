@@ -1,0 +1,79 @@
+
+ScribbleRoom.tsx:200 Minting with params: 
+{sessionId: 1764236368, participants: Array(1), roomName: 'Draw Through Stress', cid: 'QmevE412Hi8GpmD7MwMuyNAJZu6SW8DNt3J4jnpXugAoZ4'}
+cid
+: 
+"QmevE412Hi8GpmD7MwMuyNAJZu6SW8DNt3J4jnpXugAoZ4"
+participants
+: 
+['0x86c3a9f8a1112fba0f6ac1faae60630ace42ce8416720438aa47e443fdb48698']
+roomName
+: 
+"Draw Through Stress"
+sessionId
+: 
+1764236368
+[[Prototype]]
+: 
+Object
+constructor
+: 
+ƒ Object()
+hasOwnProperty
+: 
+ƒ hasOwnProperty()
+isPrototypeOf
+: 
+ƒ isPrototypeOf()
+propertyIsEnumerable
+: 
+ƒ propertyIsEnumerable()
+toLocaleString
+: 
+ƒ toLocaleString()
+toString
+: 
+ƒ toString()
+valueOf
+: 
+ƒ valueOf()
+__defineGetter__
+: 
+ƒ __defineGetter__()
+__defineSetter__
+: 
+ƒ __defineSetter__()
+__lookupGetter__
+: 
+ƒ __lookupGetter__()
+__lookupSetter__
+: 
+ƒ __lookupSetter__()
+__proto__
+: 
+(...)
+get __proto__
+: 
+ƒ __proto__()
+set __proto__
+: 
+ƒ __proto__()
+inpage.js:2 Usage of `signAndSubmitTransaction(payload)` is going to be deprecated soon. Use `signAndSubmitTransaction({ payload })` instead
+inpage.js:2 Direct usage of the PetraApiClient through `window.petra` will be deprecated May 30th, 2025.
+Please refer to the Aptos Wallet Standard: https://aptos.dev/en/build/sdks/wallet-adapter/wallet-standards#dapp-api
+ScribbleRoom.tsx:232 Minting error: PetraApiError
+    at n (inpage.js:2:1258260)
+ScribbleRoom.tsx:200 Minting with params: 
+{sessionId: 1764237411, participants: Array(1), roomName: 'Draw Through Stress', cid: 'QmevE412Hi8GpmD7MwMuyNAJZu6SW8DNt3J4jnpXugAoZ4'}
+inpage.js:2 Usage of `signAndSubmitTransaction(payload)` is going to be deprecated soon. Use `signAndSubmitTransaction({ payload })` instead
+inpage.js:2 Direct usage of the PetraApiClient through `window.petra` will be deprecated May 30th, 2025.
+Please refer to the Aptos Wallet Standard: https://aptos.dev/en/build/sdks/wallet-adapter/wallet-standards#dapp-api
+ScribbleRoom.tsx:232 Minting error: PetraApiError
+    at n (inpage.js:2:1258260)
+﻿
+
+Press ctrl i to turn on code suggestions. Press ctrl x to disable code suggestions.
+ctrl
+i
+ to turn on code suggestions. Don't show again NEW
+

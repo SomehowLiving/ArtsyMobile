@@ -211,7 +211,7 @@ export function ScribbleRoom({
             "0xd92600c59a919bfb90ddfc974ba6f2f82fdaacdfc716d1a565901fc2a40864f7::core::mint_group_scribble",
           type_arguments: [],
           arguments: [
-            sessionIdNum.toString(), // session_id: u64 (as string)
+            sessionIdNum, // session_id: u64 (as number)
             participants, // participant_addresses: vector<address>
             roomName, // room_name: String
             cid, // canvas_ipfs_cid: String
