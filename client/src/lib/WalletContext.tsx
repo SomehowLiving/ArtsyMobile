@@ -5,6 +5,7 @@ import { aptosService, MODULE_ADDRESS } from "./aptos";
 interface WalletContextType {
   account: string | null;
   connected: boolean;
+  walletInstalled: boolean;
   connect: () => Promise<void>;
   disconnect: () => void;
   createProfile: (nickname: string, avatarId: number) => Promise<void>;
@@ -24,8 +25,12 @@ declare global {
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
+  const [walletInstalled, setWalletInstalled] = useState(false);
 
   useEffect(() => {
+    // Check if wallet is installed
+    setWalletInstalled(!!window.aptos);
+
     // Check if already connected
     if (window.aptos) {
       window.aptos.account().then((acc: any) => {
@@ -149,6 +154,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       value={{
         account,
         connected,
+        walletInstalled,
         connect,
         disconnect,
         createProfile,

@@ -130,8 +130,10 @@ export class MatchingService {
   async cleanupQueues(): Promise<void> {
     const now = Date.now();
     
-    for (const [key, queue] of queues.entries()) {
-      const filteredQueue = queue.filter(entry => {
+    const entriesToDelete: string[] = [];
+    
+    queues.forEach((queue, key) => {
+      const filteredQueue = queue.filter((entry: QueueEntry) => {
         // Remove entries older than 5 minutes
         if (now - entry.joinedAt > 300000) {
           userQueues.delete(entry.userId);
@@ -141,11 +143,13 @@ export class MatchingService {
       });
       
       if (filteredQueue.length === 0) {
-        queues.delete(key);
+        entriesToDelete.push(key);
       } else {
         queues.set(key, filteredQueue);
       }
-    }
+    });
+    
+    entriesToDelete.forEach(key => queues.delete(key));
   }
 }
 
