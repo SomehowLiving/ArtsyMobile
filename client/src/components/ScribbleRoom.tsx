@@ -170,31 +170,29 @@ export function ScribbleRoom({
 
     setIsMinting(true);
     try {
-      // Step 1: Create collection (one-time setup)
+      // Step 1: Check if collection exists, create if needed
       toast({
         title: "Setting up...",
-        description: "Initializing NFT collection (this may take a moment)...",
+        description: "Checking NFT collection...",
       });
+
+      const collectionExists = await aptosService.collectionExists(account);
       
-      let collectionCreated = false;
-      try {
-        await createCollection();
-        collectionCreated = true;
-        console.log("Collection created successfully");
-      } catch (err: any) {
-        const errMsg = err?.message?.toLowerCase() || "";
-        // Only allow "already exists" errors, fail on others
-        if (errMsg.includes("already exists") || errMsg.includes("E_COLLECTION_EXISTS")) {
-          console.log("Collection already exists, continuing...");
-          collectionCreated = true;
-        } else {
+      if (!collectionExists) {
+        toast({
+          title: "Setting up...",
+          description: "Initializing NFT collection (this may take a moment)...",
+        });
+        
+        try {
+          await createCollection();
+          console.log("Collection created successfully");
+        } catch (err: any) {
           console.error("Collection creation failed:", err?.message || err);
           throw new Error(`Failed to set up collection: ${err?.message || "Unknown error"}`);
         }
-      }
-
-      if (!collectionCreated) {
-        throw new Error("Collection setup failed");
+      } else {
+        console.log("Collection already exists");
       }
 
       // Step 2: Create profile if needed

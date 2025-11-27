@@ -103,6 +103,23 @@ export class AptosService {
     }
   }
 
+  // Check if collection exists
+  async collectionExists(address: string): Promise<boolean> {
+    try {
+      const result = await aptos.view({
+        payload: {
+          function: `${MODULE_ADDRESS}::core::collection_exists`,
+          typeArguments: [],
+          functionArguments: [address],
+        },
+      });
+      return result[0] as boolean;
+    } catch (error) {
+      console.error("Error checking collection:", error);
+      return false;
+    }
+  }
+
   // Check if user is flagged
   async isFlagged(address: string): Promise<boolean> {
     try {
