@@ -43,10 +43,13 @@ export function ScribbleRoom({
   useEffect(() => {
     const newSocket = io(window.location.origin);
     setSocket(newSocket);
+    
+    // Extract room ID from session ID (format: session:roomId:timestamp)
+    const roomId = sessionId.split(":")[1] || sessionId;
 
     newSocket.on("connect", () => {
       newSocket.emit("join_scribble", {
-        roomId: sessionId,
+        roomId,
         address: account,
         nickname: partnerName || "Solo",
         isCollaborative: !!partnerName,
@@ -83,13 +86,17 @@ export function ScribbleRoom({
 
   const handleStrokeAdded = (stroke: Stroke) => {
     setStrokes((prev) => [...prev, stroke]);
-    socket?.emit("scribble_stroke", { stroke, roomId: sessionId });
+    // Extract room ID from session ID (format: session:roomId:timestamp)
+    const roomId = sessionId.split(":")[1] || sessionId;
+    socket?.emit("scribble_stroke", { stroke, roomId });
   };
 
   const handleSave = async (imageData: string) => {
     if (!socket) return;
+    // Extract room ID from session ID (format: session:roomId:timestamp)
+    const roomId = sessionId.split(":")[1] || sessionId;
     socket.emit("save_drawing", {
-      roomId: sessionId,
+      roomId,
       strokes: JSON.stringify(strokes),
       isCollaborative,
     });
