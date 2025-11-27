@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, Plus, Lock } from "lucide-react";
@@ -34,54 +35,41 @@ export function NotesJournal({ onBack }: NotesJournalProps) {
     }
   }, [account]);
 
-  // Load notes from local storage or blockchain if account is available
+  // Load notes from local storage
   useEffect(() => {
     const loadNotes = async () => {
-      const storedNotes = notesService.getNotes(); // Assuming this fetches from local storage
-      if (account && blockchainHashes.length > 0) {
-        // Fetch notes from blockchain if hashes are present
-        const blockchainNotes = await Promise.all(
-          blockchainHashes.map(async (hash) => {
-            try {
-              const noteData = await aptosService.getNoteByHash(hash);
-              // Assuming aptosService returns { content: string, timestamp: number }
-              return {
-                id: hash, // Use hash as ID for blockchain notes
-                content: noteData.content,
-                timestamp: new Date(noteData.timestamp),
-                preview: noteData.content.substring(0, 50) + "...",
-              };
-            } catch (error) {
-              console.error(`Failed to fetch note with hash ${hash}:`, error);
-              return null; // Return null for failed fetches
-            }
-          })
-        );
-        // Filter out any null results from failed fetches
-        const validBlockchainNotes = blockchainNotes.filter((note): note is Note => note !== null);
-
-        // Combine local and blockchain notes, prioritizing blockchain if duplicates exist
-        const combinedNotesMap = new Map<string, Note>();
-        storedNotes.forEach(note => combinedNotesMap.set(note.id, note));
-        validBlockchainNotes.forEach(note => combinedNotesMap.set(note.id, note)); // Blockchain notes will overwrite if IDs match
-
-        setNotes(Array.from(combinedNotesMap.values()));
-      } else {
-        setNotes(storedNotes); // Fallback to local storage notes if no account or hashes
+      try {
+        const noteMetadata = await notesService.getAllNotes();
+        const loadedNotes: Note[] = [];
+        
+        for (const metadata of noteMetadata) {
+          const content = await notesService.readNote(metadata.sessionId);
+          if (content) {
+            loadedNotes.push({
+              id: metadata.sessionId.toString(),
+              content,
+              timestamp: new Date(metadata.timestamp),
+              preview: content.substring(0, 50) + "...",
+            });
+          }
+        }
+        
+        setNotes(loadedNotes);
+      } catch (error) {
+        console.error("Error loading notes:", error);
       }
     };
 
     loadNotes();
-  }, [account, blockchainHashes]);
+  }, []);
 
 
   const handleSaveNote = async () => {
     if (currentNote.trim()) {
-      const sessionId = Date.now(); // Using timestamp for local notes ID
+      const sessionId = Date.now();
 
       try {
-        // Save encrypted note to local storage
-        await notesService.saveNote(sessionId.toString(), currentNote);
+        await notesService.saveNote(sessionId, currentNote);
 
         const newNote: Note = {
           id: sessionId.toString(),
