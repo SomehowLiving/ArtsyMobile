@@ -119,6 +119,23 @@ export class AptosService {
       return false;
     }
   }
+
+  // Get user's note hashes from blockchain
+  async getNoteHashes(address: string): Promise<string[]> {
+    try {
+      const result = await aptos.view({
+        payload: {
+          function: `${MODULE_ADDRESS}::core::get_note_hashes`,
+          typeArguments: [],
+          functionArguments: [address],
+        },
+      });
+      return result[0] as string[];
+    } catch (error) {
+      console.error("Error getting note hashes:", error);
+      return [];
+    }
+  }
 }
 
 export const aptosService = new AptosService();

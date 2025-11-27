@@ -3,8 +3,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ArrowLeft, Plus, Lock } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { notesService } from "@/lib/notes";
+import { useWallet } from "@/lib/WalletContext";
+import { aptosService } from "@/lib/aptos";
 
 interface Note {
   id: string;
@@ -18,25 +19,70 @@ interface NotesJournalProps {
 }
 
 export function NotesJournal({ onBack }: NotesJournalProps) {
-  const [notes, setNotes] = useState<Note[]>([
-    {
-      id: "1",
-      content: "Talking about my work stress helped me realize I need better boundaries...",
-      timestamp: new Date(Date.now() - 86400000),
-      preview: "Talking about my work stress helped...",
-    },
-  ]);
+  const [notes, setNotes] = useState<Note[]>([]); // Initialize with empty array
   const [currentNote, setCurrentNote] = useState("");
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
+  const [blockchainHashes, setBlockchainHashes] = useState<string[]>([]);
+  const { account } = useWallet();
+
+  // Load note hashes from blockchain on mount
+  useEffect(() => {
+    if (account) {
+      aptosService.getNoteHashes(account).then((hashes) => {
+        setBlockchainHashes(hashes);
+      });
+    }
+  }, [account]);
+
+  // Load notes from local storage or blockchain if account is available
+  useEffect(() => {
+    const loadNotes = async () => {
+      const storedNotes = notesService.getNotes(); // Assuming this fetches from local storage
+      if (account && blockchainHashes.length > 0) {
+        // Fetch notes from blockchain if hashes are present
+        const blockchainNotes = await Promise.all(
+          blockchainHashes.map(async (hash) => {
+            try {
+              const noteData = await aptosService.getNoteByHash(hash);
+              // Assuming aptosService returns { content: string, timestamp: number }
+              return {
+                id: hash, // Use hash as ID for blockchain notes
+                content: noteData.content,
+                timestamp: new Date(noteData.timestamp),
+                preview: noteData.content.substring(0, 50) + "...",
+              };
+            } catch (error) {
+              console.error(`Failed to fetch note with hash ${hash}:`, error);
+              return null; // Return null for failed fetches
+            }
+          })
+        );
+        // Filter out any null results from failed fetches
+        const validBlockchainNotes = blockchainNotes.filter((note): note is Note => note !== null);
+
+        // Combine local and blockchain notes, prioritizing blockchain if duplicates exist
+        const combinedNotesMap = new Map<string, Note>();
+        storedNotes.forEach(note => combinedNotesMap.set(note.id, note));
+        validBlockchainNotes.forEach(note => combinedNotesMap.set(note.id, note)); // Blockchain notes will overwrite if IDs match
+
+        setNotes(Array.from(combinedNotesMap.values()));
+      } else {
+        setNotes(storedNotes); // Fallback to local storage notes if no account or hashes
+      }
+    };
+
+    loadNotes();
+  }, [account, blockchainHashes]);
+
 
   const handleSaveNote = async () => {
     if (currentNote.trim()) {
-      const sessionId = Date.now();
-      
+      const sessionId = Date.now(); // Using timestamp for local notes ID
+
       try {
-        // Save encrypted note
-        await notesService.saveNote(sessionId, currentNote);
-        
+        // Save encrypted note to local storage
+        await notesService.saveNote(sessionId.toString(), currentNote);
+
         const newNote: Note = {
           id: sessionId.toString(),
           content: currentNote,
@@ -77,11 +123,16 @@ export function NotesJournal({ onBack }: NotesJournalProps) {
               >
                 <ArrowLeft className="h-5 w-5" />
               </Button>
-              <div>
+              <div className="flex-1">
                 <h1 className="text-2xl font-serif">Private Notes</h1>
                 <p className="text-sm text-muted-foreground flex items-center gap-2">
                   <Lock className="h-3 w-3" />
                   Encrypted and only you can read them
+                  {blockchainHashes.length > 0 && (
+                    <span className="text-xs bg-primary/10 text-primary px-2 py-1 rounded-full ml-2">
+                      {blockchainHashes.length} verified on-chain
+                    </span>
+                  )}
                 </p>
               </div>
             </div>

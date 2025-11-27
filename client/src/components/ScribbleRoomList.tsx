@@ -1,12 +1,23 @@
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Palette, Brush, Sparkles, Smile } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ArrowLeft, Palette, Brush, Sparkles, Smile, Users } from "lucide-react";
+import { io, Socket } from "socket.io-client";
+import { useWallet } from "@/lib/WalletContext";
 
 interface ScribbleRoom {
   id: string;
   title: string;
   icon: React.ReactNode;
   color: string;
+}
+
+interface RoomUser {
+  socketId: string;
+  address: string;
+  nickname: string;
+  joinedAt: number;
 }
 
 interface ScribbleRoomListProps {
@@ -42,6 +53,33 @@ const rooms: ScribbleRoom[] = [
 ];
 
 export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps) {
+  const [socket, setSocket] = useState<Socket | null>(null);
+  const [roomUsers, setRoomUsers] = useState<Record<string, RoomUser[]>>({});
+  const { account } = useWallet();
+
+  useEffect(() => {
+    const newSocket = io(window.location.origin);
+    setSocket(newSocket);
+
+    newSocket.emit("get_all_room_users", (allRooms: Record<string, RoomUser[]>) => {
+      setRoomUsers(allRooms);
+    });
+
+    newSocket.on("room_users_update", () => {
+      newSocket.emit("get_all_room_users", (allRooms: Record<string, RoomUser[]>) => {
+        setRoomUsers(allRooms);
+      });
+    });
+
+    return () => {
+      newSocket.close();
+    };
+  }, []);
+
+  const getUsersInRoom = (roomId: string): RoomUser[] => {
+    return (roomUsers[roomId] || []).filter(u => u.address !== account);
+  };
+
   return (
     <div className="min-h-screen grain-texture">
       <div className="max-w-3xl mx-auto px-4 py-8 space-y-8">
@@ -64,26 +102,54 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
         </div>
 
         <div className="space-y-4">
-          {rooms.map((room) => (
-            <Card
-              key={room.id}
-              className="cursor-pointer hover-elevate active-elevate-2 transition-all"
-              onClick={() => onSelectRoom(room.id)}
-              data-testid={`card-scribble-${room.id}`}
-            >
-              <CardHeader className="pb-4">
-                <div className="flex items-center gap-4">
-                  <div className={`${room.color}`}>{room.icon}</div>
-                  <CardTitle className="text-xl">{room.title}</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">
-                  Create something expressive together
-                </p>
-              </CardContent>
-            </Card>
-          ))}
+          {rooms.map((room) => {
+            const activeUsers = getUsersInRoom(room.id);
+            return (
+              <Card
+                key={room.id}
+                className="cursor-pointer hover-elevate active-elevate-2 transition-all"
+                onClick={() => onSelectRoom(room.id)}
+                data-testid={`card-scribble-${room.id}`}
+              >
+                <CardHeader className="pb-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <div className={`${room.color}`}>{room.icon}</div>
+                      <CardTitle className="text-xl">{room.title}</CardTitle>
+                    </div>
+                    {activeUsers.length > 0 && (
+                      <Badge variant="secondary" className="gap-1">
+                        <Users className="h-3 w-3" />
+                        {activeUsers.length}
+                      </Badge>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    Create something expressive together
+                  </p>
+                  {activeUsers.length > 0 && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-medium text-muted-foreground">Active now:</p>
+                      <div className="flex flex-wrap gap-2">
+                        {activeUsers.slice(0, 3).map((user) => (
+                          <Badge key={user.address} variant="outline" className="text-xs">
+                            {user.nickname}
+                          </Badge>
+                        ))}
+                        {activeUsers.length > 3 && (
+                          <Badge variant="outline" className="text-xs">
+                            +{activeUsers.length - 3} more
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       </div>
     </div>
