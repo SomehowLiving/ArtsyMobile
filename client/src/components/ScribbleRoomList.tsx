@@ -87,7 +87,6 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
         nickname,
       });
       setSelectedRoomId(roomId);
-      onSelectRoom(roomId);
     }
   };
 
@@ -99,9 +98,80 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
     onBack();
   };
 
+  const handleJoinUser = (address: string) => {
+    if (socket && selectedRoomId) {
+      socket.emit("join_drawing_room", { roomId: selectedRoomId, targetAddress: address });
+    }
+  };
+
   const getUsersInRoom = (roomId: string): RoomUser[] => {
     return (roomUsers[roomId] || []).filter(u => u.address !== account);
   };
+
+  if (selectedRoomId) {
+    const room = rooms.find(r => r.id === selectedRoomId);
+    const activeUsers = getUsersInRoom(selectedRoomId);
+
+    return (
+      <div className="min-h-screen grain-texture">
+        <div className="max-w-3xl mx-auto px-4 py-8 space-y-8">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleBack}
+              className="rounded-full"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div>
+              <h1 className="text-3xl md:text-4xl font-serif">{room?.title}</h1>
+              <p className="text-muted-foreground text-lg mt-1">
+                Waiting for drawing partners...
+              </p>
+            </div>
+          </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                Active Artists ({activeUsers.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {activeUsers.length === 0 ? (
+                <p className="text-muted-foreground text-center py-8">
+                  No one else here yet. Others will see you when they join!
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {activeUsers.map((user) => (
+                    <Card key={user.socketId} className="p-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="font-medium">{user.nickname}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {user.address.slice(0, 6)}...{user.address.slice(-4)}
+                          </p>
+                        </div>
+                        <Button
+                          onClick={() => handleJoinUser(user.address)}
+                          size="sm"
+                        >
+                          Draw Together
+                        </Button>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen grain-texture">
@@ -157,7 +227,7 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
                       <p className="text-xs font-medium text-muted-foreground">Active now:</p>
                       <div className="flex flex-wrap gap-2">
                         {activeUsers.slice(0, 3).map((user) => (
-                          <Badge key={user.address} variant="outline" className="text-xs">
+                          <Badge key={user.socketId} variant="outline" className="text-xs">
                             {user.nickname}
                           </Badge>
                         ))}
