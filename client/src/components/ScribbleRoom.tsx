@@ -4,6 +4,7 @@ import { ArrowLeft, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useWallet } from "@/lib/WalletContext";
+import { aptosService } from "@/lib/aptos";
 import { io, Socket } from "socket.io-client";
 import { Canvas } from "./Canvas";
 
@@ -178,23 +179,21 @@ export function ScribbleRoom({
         await createCollection();
       } catch (err: any) {
         // Collection might already exist - continue anyway
-        if (!err.message?.includes("already exists")) {
-          console.log("Collection setup:", err.message);
-        }
+        console.log("Collection setup attempt:", err?.message || err);
       }
 
       // Step 2: Create profile if needed
       toast({
         title: "Setting up...",
-        description: "Creating user profile...",
+        description: "Checking user profile...",
       });
       try {
-        await createProfile("Artist", 0);
-      } catch (err: any) {
-        // Profile might already exist - continue anyway
-        if (!err.message?.includes("already exists")) {
-          console.log("Profile setup:", err.message);
+        const profileExists = await aptosService.profileExists(account);
+        if (!profileExists) {
+          await createProfile("Artist", 0);
         }
+      } catch (err: any) {
+        console.log("Profile setup attempt:", err?.message || err);
       }
 
       // Step 3: Upload to IPFS
