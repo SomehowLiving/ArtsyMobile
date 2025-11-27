@@ -1,0 +1,31 @@
+age of `signAndSubmitTransaction(payload)` is going to be deprecated soon. Use `signAndSubmitTransaction({ payload })` instead
+inpage.js:2 Direct usage of the PetraApiClient through `window.petra` will be deprecated May 30th, 2025.
+Please refer to the Aptos Wallet Standard: https://aptos.dev/en/build/sdks/wallet-adapter/wallet-standards#dapp-api
+showWarning @ inpage.js:2Understand this warning
+WalletContext.tsx:84 Failed to create profile: PetraApiError
+    at n (inpage.js:2:1258260)
+createProfile @ WalletContext.tsx:84Understand this error
+App.tsx:114 Failed to create profile: PetraApiError
+    at n (inpage.js:2:1258260)
+handleAvatarComplete @ App.tsx:114Understand this error
+inpage.js:2 Usage of `signAndSubmitTransaction(payload)` is going to be deprecated soon. Use `signAndSubmitTransaction({ payload })` instead
+inpage.js:2 Direct usage of the PetraApiClient through `window.petra` will be deprecated May 30th, 2025.
+Please refer to the Aptos Wallet Standard: https://aptos.dev/en/build/sdks/wallet-adapter/wallet-standards#dapp-api
+showWarning @ inpage.js:2Understand this warning
+WalletContext.tsx:84 Failed to create profile: TypeError: window.aptos.waitForTransaction is not a function
+    at createProfile (WalletContext.tsx:82:26)
+    at async handleAvatarComplete (App.tsx:110:7)
+createProfile @ WalletContext.tsx:84Understand this error
+App.tsx:114 Failed to create profile: TypeError: window.aptos.waitForTransaction is not a function
+    at createProfile (WalletContext.tsx:82:26)
+    at async handleAvatarComplete (App.tsx:110:7)
+handleAvatarComplete @ App.tsx:114Understand this error
+inpage.js:2 Usage of `signAndSubmitTransaction(payload)` is going to be deprecated soon. Use `signAndSubmitTransaction({ payload })` instead
+inpage.js:2 Direct usage of the PetraApiClient through `window.petra` will be deprecated May 30th, 2025.
+Please refer to the Aptos Wallet Standard: https://aptos.dev/en/build/sdks/wallet-adapter/wallet-standards#dapp-api
+showWarning @ inpage.js:2Understand this warning
+WalletContext.tsx:84 Failed to create profile: PetraApiError
+    at n (inpage.js:2:1258260)
+createProfile @ WalletContext.tsx:84Understand this error
+App.tsx:114 Failed to create profile: PetraApiError
+    at n (inpage.js:2:1258260)
