@@ -152,36 +152,50 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
                 Active Artists ({activeUsers.length})
               </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3">
               {activeUsers.length === 0 ? (
-                <p className="text-muted-foreground text-center py-8">
-                  No one else here yet. You can start doodling alone!
-                </p>
+                <div className="space-y-3">
+                  <p className="text-muted-foreground text-center py-4">
+                    No one else here yet. Start drawing alone!
+                  </p>
+                  <Button 
+                    onClick={() => handleStartChat(account, "You")} 
+                    className="w-full"
+                    data-testid="button-draw-alone"
+                  >
+                    Start Drawing Alone
+                  </Button>
+                </div>
               ) : (
                 <div className="space-y-3">
-                  {activeUsers.map((user) => (
-                    <Card key={user.socketId} className="p-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="font-medium">{user.nickname}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {user.address.slice(0, 6)}...{user.address.slice(-4)}
-                          </p>
+                  <div className="space-y-3">
+                    {activeUsers.map((user) => (
+                      <Card key={user.socketId} className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="font-medium">{user.nickname}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {user.address.slice(0, 6)}...{user.address.slice(-4)}
+                            </p>
+                          </div>
+                          <Button
+                            onClick={() => handleStartChat(user.address, user.nickname)}
+                            size="sm"
+                          >
+                            Draw Together
+                          </Button>
                         </div>
-                        <Button
-                          onClick={() => handleStartChat(user.address, user.nickname)}
-                          size="sm"
-                        >
-                          Draw Together
-                        </Button>
-                      </div>
-                    </Card>
-                  ))}
-                  {room.id === "doodle" && (
-                    <Button onClick={() => handleStartChat(account, "You")} className="w-full">
-                      Start Doodling Alone
-                    </Button>
-                  )}
+                      </Card>
+                    ))}
+                  </div>
+                  <Button 
+                    onClick={() => handleStartChat(account, "You")} 
+                    variant="outline"
+                    className="w-full"
+                    data-testid="button-draw-alone-with-others"
+                  >
+                    Or Draw Alone
+                  </Button>
                 </div>
               )}
             </CardContent>
