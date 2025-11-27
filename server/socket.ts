@@ -2,16 +2,7 @@
 import { Server as HttpServer } from "http";
 import { Server as SocketServer } from "socket.io";
 import { log } from "./app";
-
-// Track users in rooms
-interface RoomUser {
-  socketId: string;
-  address: string;
-  nickname: string;
-  joinedAt: number;
-}
-
-const roomUsers = new Map<string, RoomUser[]>();
+import { storage } from "./storage";
 
 export function setupSocketServer(httpServer: HttpServer) {
   const io = new SocketServer(httpServer, {
@@ -21,91 +12,56 @@ export function setupSocketServer(httpServer: HttpServer) {
     },
   });
 
-  // Helper to get active users in a room
-  const getActiveRoomUsers = (roomId: string) => {
-    return roomUsers.get(roomId) || [];
-  };
-
   // Broadcast room updates
-  const broadcastRoomUpdate = (roomId: string) => {
-    const users = getActiveRoomUsers(roomId);
+  const broadcastRoomUpdate = async (roomId: string) => {
+    const users = await storage.getRoomUsers(roomId);
     io.to(`waiting:${roomId}`).emit("room_users_update", users);
   };
 
   io.on("connection", (socket) => {
     log(`Socket connected: ${socket.id}`, "socket");
 
-    // Get active users in all rooms
-    socket.on("get_all_room_users", (callback) => {
-      const allRooms: Record<string, RoomUser[]> = {};
-      roomUsers.forEach((users, roomId) => {
-        allRooms[roomId] = users;
-      });
+    // Get active users in all rooms from database
+    socket.on("get_all_room_users", async (callback) => {
+      const allRooms = await storage.getAllRoomUsers();
       callback(allRooms);
     });
 
     // Join waiting room to see who's active
-    socket.on("join_waiting_room", (data: { roomId: string; address: string; nickname: string }) => {
+    socket.on("join_waiting_room", async (data: { roomId: string; address: string; nickname: string }) => {
       const { roomId, address, nickname } = data;
       const waitingRoomId = `waiting:${roomId}`;
       
       socket.join(waitingRoomId);
+      socket.data.roomId = roomId;
+      socket.data.address = address;
       
-      // Add user to room list
-      const users = roomUsers.get(roomId) || [];
-      const existingIndex = users.findIndex(u => u.address === address);
-      
-      if (existingIndex === -1) {
-        users.push({
-          socketId: socket.id,
-          address,
-          nickname,
-          joinedAt: Date.now(),
-        });
-        roomUsers.set(roomId, users);
-      } else {
-        users[existingIndex].socketId = socket.id;
-      }
+      // Save to database
+      await storage.joinRoom(socket.id, address, nickname, roomId);
       
       log(`User ${nickname} joined waiting room: ${roomId}`, "socket");
-      broadcastRoomUpdate(roomId);
+      await broadcastRoomUpdate(roomId);
     });
 
     // Leave waiting room
-    socket.on("leave_waiting_room", (roomId: string) => {
+    socket.on("leave_waiting_room", async (roomId: string) => {
       const waitingRoomId = `waiting:${roomId}`;
       socket.leave(waitingRoomId);
       
-      // Remove user from room list
-      const users = roomUsers.get(roomId) || [];
-      const filteredUsers = users.filter(u => u.socketId !== socket.id);
+      // Remove from database
+      await storage.leaveRoom(socket.id);
       
-      if (filteredUsers.length > 0) {
-        roomUsers.set(roomId, filteredUsers);
-      } else {
-        roomUsers.delete(roomId);
-      }
-      
-      broadcastRoomUpdate(roomId);
+      await broadcastRoomUpdate(roomId);
     });
 
     // Start a session with another user
-    socket.on("start_session", (data: { sessionId: string; roomId: string; partnerAddress: string }) => {
+    socket.on("start_session", async (data: { sessionId: string; roomId: string; partnerAddress: string }) => {
       const { sessionId, roomId, partnerAddress } = data;
       
-      // Remove both users from waiting room
-      const users = roomUsers.get(roomId) || [];
-      const filteredUsers = users.filter(
-        u => u.socketId !== socket.id && u.address !== partnerAddress
-      );
+      // Remove user from waiting room (database)
+      await storage.leaveRoom(socket.id);
       
-      if (filteredUsers.length > 0) {
-        roomUsers.set(roomId, filteredUsers);
-      } else {
-        roomUsers.delete(roomId);
-      }
-      
-      broadcastRoomUpdate(roomId);
+      await broadcastRoomUpdate(roomId);
       
       // Join actual session
       socket.join(sessionId);
