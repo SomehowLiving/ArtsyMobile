@@ -55,6 +55,7 @@ const rooms: ScribbleRoom[] = [
 export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [roomUsers, setRoomUsers] = useState<Record<string, RoomUser[]>>({});
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const { account } = useWallet();
 
   useEffect(() => {
@@ -76,6 +77,28 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
     };
   }, []);
 
+  const handleRoomSelect = async (roomId: string) => {
+    if (socket && account) {
+      const profile = await window.aptos?.getAccount();
+      const nickname = profile?.address?.slice(-4) || "Anonymous";
+      socket.emit("join_waiting_room", {
+        roomId,
+        address: account,
+        nickname,
+      });
+      setSelectedRoomId(roomId);
+      onSelectRoom(roomId);
+    }
+  };
+
+  const handleBack = () => {
+    if (socket && selectedRoomId) {
+      socket.emit("leave_waiting_room", selectedRoomId);
+    }
+    setSelectedRoomId(null);
+    onBack();
+  };
+
   const getUsersInRoom = (roomId: string): RoomUser[] => {
     return (roomUsers[roomId] || []).filter(u => u.address !== account);
   };
@@ -87,7 +110,7 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
           <Button
             variant="ghost"
             size="icon"
-            onClick={onBack}
+            onClick={handleBack}
             data-testid="button-back"
             className="rounded-full"
           >
@@ -108,7 +131,7 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
               <Card
                 key={room.id}
                 className="cursor-pointer hover-elevate active-elevate-2 transition-all"
-                onClick={() => onSelectRoom(room.id)}
+                onClick={() => handleRoomSelect(room.id)}
                 data-testid={`card-scribble-${room.id}`}
               >
                 <CardHeader className="pb-4">
