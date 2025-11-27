@@ -1,12 +1,12 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { MessageCircle, Palette, BookOpen, Heart, Bell } from "lucide-react";
+import { MessageCircle, Palette, BookOpen, Heart, Bell, User } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface HomeHubProps {
   nickname: string;
   supportScore: number;
   opennessScore: number;
-  onNavigate: (section: "support" | "scribble" | "notes") => void;
+  onNavigate: (section: "support" | "scribble" | "notes" | "profile") => void;
 }
 
 export function HomeHub({
@@ -30,7 +30,7 @@ export function HomeHub({
           <ThemeToggle />
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6">
+        <div className="grid md:grid-cols-4 gap-6">
           <Card
             className="cursor-pointer hover-elevate active-elevate-2 transition-all"
             onClick={() => onNavigate("support")}
@@ -96,6 +96,29 @@ export function HomeHub({
             <CardContent>
               <p className="text-muted-foreground">
                 Reflect on your journey
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card
+            className="cursor-pointer hover-elevate active-elevate-2 transition-all"
+            onClick={() => onNavigate("profile")}
+            data-testid="card-profile"
+          >
+            <CardHeader className="space-y-4">
+              <div className="w-14 h-14 rounded-full bg-purple/10 flex items-center justify-center">
+                <User className="h-7 w-7 text-purple-500" />
+              </div>
+              <div>
+                <CardTitle className="text-2xl">Profile</CardTitle>
+                <CardDescription className="text-base mt-2">
+                  Your Reputation
+                </CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground">
+                View your achievements & NFTs
               </p>
             </CardContent>
           </Card>

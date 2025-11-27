@@ -5,6 +5,7 @@ import { WalletConnectModal } from "./components/WalletConnectModal";
 import { WalletNotInstalledModal } from "./components/WalletNotInstalledModal";
 import { AvatarPicker } from "./components/AvatarPicker";
 import { HomeHub } from "./components/HomeHub";
+import { UserProfile } from "./components/UserProfile";
 import { SupportRoomList } from "./components/SupportRoomList";
 import { ChatRoom } from "./components/ChatRoom";
 import { FeedbackModal } from "./components/FeedbackModal";
@@ -23,6 +24,7 @@ type Screen =
   | "wallet"
   | "avatar"
   | "home"
+  | "profile"
   | "support-list"
   | "chat"
   | "feedback"
@@ -126,13 +128,15 @@ function AppContent() {
     }
   };
 
-  const handleNavigate = (section: "support" | "scribble" | "notes") => {
+  const handleNavigate = (section: "support" | "scribble" | "notes" | "profile") => {
     if (section === "support") {
       setScreen("support-list");
     } else if (section === "scribble") {
       setScreen("scribble-list");
     } else if (section === "notes") {
       setScreen("notes");
+    } else if (section === "profile") {
+      setScreen("profile");
     }
   };
 
@@ -215,6 +219,17 @@ function AppContent() {
               supportScore={userProfile.supportScore}
               opennessScore={userProfile.opennessScore}
               onNavigate={handleNavigate}
+            />
+          )}
+
+          {screen === "profile" && userProfile.nickname && (
+            <UserProfile
+              nickname={userProfile.nickname}
+              supportScore={userProfile.supportScore}
+              opennessScore={userProfile.opennessScore}
+              totalSessions={0}
+              avatar={userProfile.avatar}
+              onBack={() => setScreen("home")}
             />
           )}
 
