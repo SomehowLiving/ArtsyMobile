@@ -29,16 +29,21 @@ export function ChatRoom({ roomName, partnerName, sessionId, onBack, onComplete 
   const [socket, setSocket] = useState<Socket | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Initialize socket connection
+  // Initialize socket connection - reuse existing or create new
   useEffect(() => {
-    const newSocket = io(window.location.origin);
-    setSocket(newSocket);
+    let activeSocket = (window as any).supportRoomSocket;
+    
+    if (!activeSocket) {
+      activeSocket = io(window.location.origin);
+    }
+    
+    setSocket(activeSocket);
 
     // Join the session
-    newSocket.emit("join_session", sessionId);
+    activeSocket.emit("join_session", sessionId);
 
     // Listen for incoming messages
-    newSocket.on("message", (data: { text: string; timestamp: number }) => {
+    const messageHandler = (data: { text: string; timestamp: number }) => {
       const newMessage: Message = {
         id: Date.now().toString() + Math.random(),
         text: data.text,
@@ -46,26 +51,37 @@ export function ChatRoom({ roomName, partnerName, sessionId, onBack, onComplete 
         timestamp: new Date(data.timestamp),
       };
       setMessages((prev) => [...prev, newMessage]);
-    });
+    };
+
+    activeSocket.on("message", messageHandler);
 
     // Listen for partner joined
-    newSocket.on("partner_joined", () => {
+    const partnerJoinedHandler = () => {
       console.log("Partner joined the session");
-    });
+    };
+    
+    activeSocket.on("partner_joined", partnerJoinedHandler);
 
     // Listen for partner left
-    newSocket.on("partner_left", () => {
+    const partnerLeftHandler = () => {
       console.log("Partner left the session");
-      // Could show a notification here
-    });
+    };
+    
+    activeSocket.on("partner_left", partnerLeftHandler);
 
     // Listen for show feedback event
-    newSocket.on("show_feedback", () => {
+    const showFeedbackHandler = () => {
       onComplete();
-    });
+    };
+    
+    activeSocket.on("show_feedback", showFeedbackHandler);
 
     return () => {
-      newSocket.close();
+      activeSocket.off("message", messageHandler);
+      activeSocket.off("partner_joined", partnerJoinedHandler);
+      activeSocket.off("partner_left", partnerLeftHandler);
+      activeSocket.off("show_feedback", showFeedbackHandler);
+      // Don't close the socket - keep it for the session
     };
   }, [sessionId, onComplete]);
 

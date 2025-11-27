@@ -89,11 +89,15 @@ export function SupportRoomList({ onBack, onSelectRoom }: SupportRoomListProps) 
     // Listen for session started by partner
     newSocket.on("session_started", (data: { sessionId: string; roomId: string; partnerNickname: string; partnerAddress: string }) => {
       setSelectedRoomId(data.roomId);
+      // Store socket in sessionStorage so ChatRoom can access it
+      sessionStorage.setItem("chatSocket", JSON.stringify({ sessionId: data.sessionId, roomId: data.roomId }));
       onSelectRoom(data.roomId, data.sessionId, data.partnerNickname, data.partnerAddress);
     });
 
+    // Don't close socket - keep it alive for the session
     return () => {
-      newSocket.close();
+      // Store socket reference for ChatRoom to use
+      (window as any).supportRoomSocket = newSocket;
     };
   }, [onSelectRoom]);
 
