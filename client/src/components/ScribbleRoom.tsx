@@ -95,27 +95,28 @@ export function ScribbleRoom({ roomName, partnerName, onBack, onComplete }: Scri
 
   return (
     <div className="h-screen flex flex-col grain-texture">
-      <div className="border-b bg-card/50 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto px-4 py-4">
+      {/* Header */}
+      <div className="border-b bg-card/50 backdrop-blur-sm flex-shrink-0">
+        <div className="max-w-full mx-auto px-4 py-4">
           <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={onBack}
                 data-testid="button-back"
-                className="rounded-full"
+                className="rounded-full flex-shrink-0"
               >
                 <ArrowLeft className="h-5 w-5" />
               </Button>
-              <div>
-                <h2 className="font-serif text-xl">{roomName}</h2>
-                <p className="text-sm text-muted-foreground">
+              <div className="min-w-0">
+                <h2 className="font-serif text-xl truncate">{roomName}</h2>
+                <p className="text-sm text-muted-foreground truncate">
                   with {partnerName} (anonymous)
                 </p>
               </div>
             </div>
-            <div className="text-center">
+            <div className="text-center flex-shrink-0">
               <div className="text-2xl font-serif tabular-nums">
                 {formatTime(timeRemaining)}
               </div>
@@ -125,8 +126,10 @@ export function ScribbleRoom({ roomName, partnerName, onBack, onComplete }: Scri
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col md:flex-row gap-4 p-4 overflow-hidden">
-        <div className="flex-1 flex flex-col gap-4">
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col lg:flex-row gap-4 p-4 overflow-hidden">
+        {/* Canvas Area */}
+        <div className="flex-1 flex flex-col min-h-0">
           <Card className="flex-1 p-4 overflow-hidden">
             <canvas
               ref={canvasRef}
@@ -140,10 +143,12 @@ export function ScribbleRoom({ roomName, partnerName, onBack, onComplete }: Scri
           </Card>
         </div>
 
-        <div className="md:w-64 space-y-4">
+        {/* Controls Sidebar - Floats on mobile, fixed on desktop */}
+        <div className="lg:w-72 flex flex-col gap-4 h-fit">
+          {/* Color Picker */}
           <Card className="p-4 space-y-4">
             <h3 className="font-serif text-lg">Colors</h3>
-            <div className="grid grid-cols-5 md:grid-cols-1 gap-2">
+            <div className="grid grid-cols-5 lg:grid-cols-1 gap-2">
               {colors.map((c) => (
                 <button
                   key={c.value}
@@ -159,6 +164,7 @@ export function ScribbleRoom({ roomName, partnerName, onBack, onComplete }: Scri
             </div>
           </Card>
 
+          {/* Actions */}
           <Card className="p-4 space-y-2">
             <Button
               variant="outline"
