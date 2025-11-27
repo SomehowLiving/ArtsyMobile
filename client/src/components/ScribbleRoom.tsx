@@ -36,7 +36,7 @@ export function ScribbleRoom({
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [isCollaborative] = useState(!!partnerName);
   const [isMinting, setIsMinting] = useState(false);
-  const { account } = useWallet();
+  const { account, createCollection, createProfile } = useWallet();
   const { toast } = useToast();
 
   useEffect(() => {
@@ -169,6 +169,35 @@ export function ScribbleRoom({
 
     setIsMinting(true);
     try {
+      // Step 1: Create collection (one-time setup)
+      toast({
+        title: "Setting up...",
+        description: "Initializing NFT collection...",
+      });
+      try {
+        await createCollection();
+      } catch (err: any) {
+        // Collection might already exist - continue anyway
+        if (!err.message?.includes("already exists")) {
+          console.log("Collection setup:", err.message);
+        }
+      }
+
+      // Step 2: Create profile if needed
+      toast({
+        title: "Setting up...",
+        description: "Creating user profile...",
+      });
+      try {
+        await createProfile("Artist", 0);
+      } catch (err: any) {
+        // Profile might already exist - continue anyway
+        if (!err.message?.includes("already exists")) {
+          console.log("Profile setup:", err.message);
+        }
+      }
+
+      // Step 3: Upload to IPFS
       const ipfsResponse = await fetch("/api/ipfs/upload", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

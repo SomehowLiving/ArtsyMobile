@@ -197,6 +197,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         walletInstalled,
         connect,
         disconnect,
+        createCollection,
         createProfile,
         submitFeedback,
         mintScribble,
