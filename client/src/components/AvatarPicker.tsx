@@ -14,21 +14,21 @@ interface AvatarPickerProps {
 }
 
 const avatars = [
-  { id: "fox", src: foxAvatar, label: "Fox" },
-  { id: "panda", src: pandaAvatar, label: "Panda" },
-  { id: "leaf", src: leafAvatar, label: "Leaf" },
-  { id: "moon", src: moonAvatar, label: "Moon" },
-  { id: "whale", src: whaleAvatar, label: "Whale" },
-  { id: "crystal", src: crystalAvatar, label: "Crystal" },
+  { id: 0, src: foxAvatar, label: "Fox" },
+  { id: 1, src: pandaAvatar, label: "Panda" },
+  { id: 2, src: leafAvatar, label: "Leaf" },
+  { id: 3, src: moonAvatar, label: "Moon" },
+  { id: 4, src: whaleAvatar, label: "Whale" },
+  { id: 5, src: crystalAvatar, label: "Crystal" },
 ];
 
 export function AvatarPicker({ onComplete }: AvatarPickerProps) {
-  const [selectedAvatar, setSelectedAvatar] = useState<string>("fox");
+  const [selectedAvatar, setSelectedAvatar] = useState<number>(0);
   const [nickname, setNickname] = useState("");
 
   const handleContinue = () => {
     if (nickname.trim()) {
-      onComplete(selectedAvatar, nickname);
+      onComplete(selectedAvatar.toString(), nickname);
     }
   };
 
@@ -57,7 +57,7 @@ export function AvatarPicker({ onComplete }: AvatarPickerProps) {
                       ? "bg-primary/20 ring-2 ring-primary scale-105"
                       : "bg-card"
                   }`}
-                  data-testid={`button-avatar-${avatar.id}`}
+                  data-testid={`button-avatar-${avatar.label.toLowerCase()}`}
                 >
                   <img
                     src={avatar.src}
