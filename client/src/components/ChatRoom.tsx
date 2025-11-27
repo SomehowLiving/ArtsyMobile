@@ -1,9 +1,11 @@
+
 import { useState, useRef, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ArrowLeft, Send, SkipForward, Heart } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { io, Socket } from "socket.io-client";
 
 interface Message {
   id: string;
@@ -15,29 +17,66 @@ interface Message {
 interface ChatRoomProps {
   roomName: string;
   partnerName: string;
+  sessionId: string;
   onBack: () => void;
   onComplete: () => void;
 }
 
-export function ChatRoom({ roomName, partnerName, onBack, onComplete }: ChatRoomProps) {
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "1",
-      text: "I've been feeling really disconnected lately...",
-      sender: "other",
-      timestamp: new Date(),
-    },
-  ]);
+export function ChatRoom({ roomName, partnerName, sessionId, onBack, onComplete }: ChatRoomProps) {
+  const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [timeRemaining, setTimeRemaining] = useState(480);
+  const [socket, setSocket] = useState<Socket | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Initialize socket connection
+  useEffect(() => {
+    const newSocket = io(window.location.origin);
+    setSocket(newSocket);
+
+    // Join the session
+    newSocket.emit("join_session", sessionId);
+
+    // Listen for incoming messages
+    newSocket.on("message", (data: { text: string; timestamp: number }) => {
+      const newMessage: Message = {
+        id: Date.now().toString() + Math.random(),
+        text: data.text,
+        sender: "other",
+        timestamp: new Date(data.timestamp),
+      };
+      setMessages((prev) => [...prev, newMessage]);
+    });
+
+    // Listen for partner joined
+    newSocket.on("partner_joined", () => {
+      console.log("Partner joined the session");
+    });
+
+    // Listen for partner left
+    newSocket.on("partner_left", () => {
+      console.log("Partner left the session");
+      // Could show a notification here
+    });
+
+    // Listen for show feedback event
+    newSocket.on("show_feedback", () => {
+      onComplete();
+    });
+
+    return () => {
+      newSocket.close();
+    };
+  }, [sessionId, onComplete]);
 
   useEffect(() => {
     const timer = setInterval(() => {
       setTimeRemaining((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          setTimeout(onComplete, 500);
+          if (socket) {
+            socket.emit("end_session");
+          }
           return 0;
         }
         return prev - 1;
@@ -45,7 +84,7 @@ export function ChatRoom({ roomName, partnerName, onBack, onComplete }: ChatRoom
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [onComplete]);
+  }, [socket]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -54,16 +93,54 @@ export function ChatRoom({ roomName, partnerName, onBack, onComplete }: ChatRoom
   }, [messages]);
 
   const handleSend = () => {
-    if (inputValue.trim()) {
+    if (inputValue.trim() && socket) {
+      const timestamp = Date.now();
+      
+      // Add message locally
       const newMessage: Message = {
-        id: Date.now().toString(),
+        id: timestamp.toString() + Math.random(),
         text: inputValue,
         sender: "me",
-        timestamp: new Date(),
+        timestamp: new Date(timestamp),
       };
-      setMessages([...messages, newMessage]);
+      setMessages((prev) => [...prev, newMessage]);
+
+      // Send to partner via socket
+      socket.emit("message", {
+        text: inputValue,
+        timestamp,
+      });
+
       setInputValue("");
-      console.log("Message sent:", inputValue);
+    }
+  };
+
+  const handleSkipPartner = () => {
+    if (socket) {
+      socket.emit("end_session");
+    }
+    onComplete();
+  };
+
+  const handleGroundMe = () => {
+    const groundingMessage = "Take a deep breath. You're safe here. Let's pause for a moment.";
+    if (socket) {
+      const timestamp = Date.now();
+      
+      // Add grounding message locally
+      const newMessage: Message = {
+        id: timestamp.toString() + Math.random(),
+        text: groundingMessage,
+        sender: "me",
+        timestamp: new Date(timestamp),
+      };
+      setMessages((prev) => [...prev, newMessage]);
+
+      // Send to partner
+      socket.emit("message", {
+        text: groundingMessage,
+        timestamp,
+      });
     }
   };
 
@@ -107,6 +184,11 @@ export function ChatRoom({ roomName, partnerName, onBack, onComplete }: ChatRoom
 
       <ScrollArea className="flex-1 px-4" ref={scrollRef}>
         <div className="max-w-4xl mx-auto py-6 space-y-4">
+          {messages.length === 0 && (
+            <div className="text-center text-muted-foreground py-8">
+              <p>Start the conversation...</p>
+            </div>
+          )}
           {messages.map((message) => (
             <div
               key={message.id}
@@ -151,7 +233,7 @@ export function ChatRoom({ roomName, partnerName, onBack, onComplete }: ChatRoom
             <Button
               variant="outline"
               size="sm"
-              onClick={() => console.log("Skip partner")}
+              onClick={handleSkipPartner}
               data-testid="button-skip"
               className="rounded-full"
             >
@@ -161,7 +243,7 @@ export function ChatRoom({ roomName, partnerName, onBack, onComplete }: ChatRoom
             <Button
               variant="outline"
               size="sm"
-              onClick={() => console.log("Ground me")}
+              onClick={handleGroundMe}
               data-testid="button-ground"
               className="rounded-full"
             >
