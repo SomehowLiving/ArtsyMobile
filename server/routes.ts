@@ -55,9 +55,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const apiKey = process.env.IPFS_API_KEY;
       const apiSecret = process.env.IPFS_API_SECRET;
-      const jwt = process.env.IPFS_JWT;
 
-      if (!apiKey || !apiSecret || !jwt) {
+      if (!apiKey || !apiSecret) {
         console.error("Missing IPFS credentials");
         return res.status(500).json({ error: "IPFS not configured" });
       }
@@ -68,13 +67,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Create FormData for Pinata
       const formData = new FormData();
-      const file = new File([buffer], "scribble.png", { type: "image/png" });
+      const file = new File([buffer], `scribble-${Date.now()}.png`, { type: "image/png" });
       formData.append("file", file);
       formData.append("pinataMetadata", JSON.stringify({
         name: "Empath Haven Scribble",
         keyvalues: {
           app: "empath-haven",
           type: "scribble",
+          timestamp: Date.now().toString(),
         },
       }));
 
@@ -105,6 +105,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Upload error:", error);
       res.status(500).json({ error: "Upload failed" });
+    }
+  });
+
+  // Get drawings by room
+  app.get("/api/drawings/room/:roomId", async (req, res) => {
+    try {
+      const { roomId } = req.params;
+      const drawings = await storage.getDrawingsByRoom(roomId);
+      res.json(drawings);
+    } catch (error) {
+      console.error("Error fetching drawings:", error);
+      res.status(500).json({ error: "Failed to fetch drawings" });
+    }
+  });
+
+  // Save drawing endpoint (alternative to socket)
+  app.post("/api/drawings/save", async (req, res) => {
+    try {
+      const { roomId, creatorAddress, strokes, isCollaborative, collaborators } = req.body;
+
+      const drawing = await storage.saveDrawing({
+        roomId,
+        creatorAddress,
+        strokes: typeof strokes === "string" ? strokes : JSON.stringify(strokes),
+        isCollaborative: isCollaborative ? 1 : 0,
+        collaborators: collaborators ? JSON.stringify(collaborators) : null,
+      });
+
+      res.json({ drawingId: drawing.id });
+    } catch (error) {
+      console.error("Error saving drawing:", error);
+      res.status(500).json({ error: "Failed to save drawing" });
+    }
+  });
+
+  // Update NFT hash
+  app.patch("/api/drawings/:drawingId/nft", async (req, res) => {
+    try {
+      const { drawingId } = req.params;
+      const { transactionHash } = req.body;
+
+      await storage.updateDrawingNFT(drawingId, transactionHash);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error updating NFT hash:", error);
+      res.status(500).json({ error: "Failed to update NFT hash" });
     }
   });
 

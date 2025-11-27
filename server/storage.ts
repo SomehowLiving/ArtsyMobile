@@ -1,4 +1,12 @@
-import { type User, type InsertUser, type RoomSession, roomSessions } from "@shared/schema";
+import {
+  type User,
+  type InsertUser,
+  type RoomSession,
+  type ScribbleDrawing,
+  type InsertScribbleDrawing,
+  roomSessions,
+  scribbleDrawings,
+} from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { db } from "./db";
 
@@ -11,6 +19,11 @@ export interface IStorage {
   leaveRoom(socketId: string): Promise<void>;
   getRoomUsers(roomId: string): Promise<RoomSession[]>;
   getAllRoomUsers(): Promise<Record<string, RoomSession[]>>;
+  // Drawing methods
+  saveDrawing(drawing: InsertScribbleDrawing): Promise<ScribbleDrawing>;
+  getDrawingsByRoom(roomId: string): Promise<ScribbleDrawing[]>;
+  updateDrawingIPFS(drawingId: string, ipfsHash: string): Promise<void>;
+  updateDrawingNFT(drawingId: string, transactionHash: string): Promise<void>;
 }
 
 export class DrizzleStorage implements IStorage {
@@ -56,6 +69,26 @@ export class DrizzleStorage implements IStorage {
     }
     
     return grouped;
+  }
+
+  async saveDrawing(drawing: InsertScribbleDrawing): Promise<ScribbleDrawing> {
+    const result = await db.insert(scribbleDrawings).values(drawing).returning();
+    return result[0];
+  }
+
+  async getDrawingsByRoom(roomId: string): Promise<ScribbleDrawing[]> {
+    return db.select().from(scribbleDrawings).where(eq(scribbleDrawings.roomId, roomId));
+  }
+
+  async updateDrawingIPFS(drawingId: string, ipfsHash: string): Promise<void> {
+    await db.update(scribbleDrawings).set({ ipfsHash }).where(eq(scribbleDrawings.id, drawingId));
+  }
+
+  async updateDrawingNFT(drawingId: string, transactionHash: string): Promise<void> {
+    await db
+      .update(scribbleDrawings)
+      .set({ nftTransactionHash: transactionHash })
+      .where(eq(scribbleDrawings.id, drawingId));
   }
 }
 

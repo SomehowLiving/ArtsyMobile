@@ -129,6 +129,52 @@ export function setupSocketServer(httpServer: HttpServer) {
       socket.to(socket.data.sessionId).emit("clear_canvas");
     });
 
+    // Scribble room join (persistent drawing)
+    socket.on("join_scribble", async (data: { roomId: string; address: string; nickname: string; isCollaborative: boolean }) => {
+      const { roomId, address, nickname, isCollaborative } = data;
+      const scribbleSessionId = `scribble:${roomId}`;
+      
+      socket.join(scribbleSessionId);
+      socket.data.scribbleRoom = roomId;
+      socket.data.address = address;
+      socket.data.nickname = nickname;
+      socket.data.isCollaborative = isCollaborative;
+      
+      // Get previous drawings in this room
+      const drawings = await storage.getDrawingsByRoom(roomId);
+      socket.emit("drawing_history", drawings);
+      
+      // Notify others in scribble room
+      socket.to(scribbleSessionId).emit("user_joined_scribble", { nickname, address });
+      log(`User ${nickname} joined scribble room: ${roomId}`, "socket");
+    });
+
+    // Drawing stroke in scribble room
+    socket.on("scribble_stroke", (data: { stroke: any; roomId: string }) => {
+      const scribbleSessionId = `scribble:${data.roomId}`;
+      
+      // Broadcast to all users in this scribble room
+      socket.to(scribbleSessionId).emit("remote_stroke", data.stroke);
+    });
+
+    // Save drawing to database
+    socket.on("save_drawing", async (data: { roomId: string; strokes: string; isCollaborative: boolean; collaborators?: string[] }) => {
+      try {
+        const drawing = await storage.saveDrawing({
+          roomId: data.roomId,
+          creatorAddress: socket.data.address,
+          strokes: data.strokes,
+          isCollaborative: data.isCollaborative ? 1 : 0,
+          collaborators: data.collaborators ? JSON.stringify(data.collaborators) : null,
+        });
+        
+        socket.emit("drawing_saved", { drawingId: drawing.id });
+        log(`Drawing saved: ${drawing.id}`, "socket");
+      } catch (error) {
+        socket.emit("save_error", { error: "Failed to save drawing" });
+      }
+    });
+
     // End session
     socket.on("end_session", () => {
       if (!socket.data.sessionId) return;

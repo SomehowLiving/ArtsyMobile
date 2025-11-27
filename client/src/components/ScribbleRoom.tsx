@@ -1,252 +1,211 @@
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Eraser, Download } from "lucide-react";
+import { ArrowLeft, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import io, { Socket } from "socket.io-client";
+import { useToast } from "@/hooks/use-toast";
+import { useWallet } from "@/lib/WalletContext";
+import { io, Socket } from "socket.io-client";
+import { Canvas } from "./Canvas";
+
+interface Stroke {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  color: string;
+  width: number;
+  isEraser: boolean;
+}
 
 interface ScribbleRoomProps {
   roomName: string;
-  partnerName: string;
+  partnerName?: string;
+  sessionId: string;
   onBack: () => void;
-  onComplete: () => void;
+  onComplete?: () => void;
 }
 
-export function ScribbleRoom({ roomName, partnerName, onBack, onComplete }: ScribbleRoomProps) {
-  const [timeRemaining, setTimeRemaining] = useState(600);
-  const [isDrawing, setIsDrawing] = useState(false);
-  const [color, setColor] = useState("#FFD666");
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const contextRef = useRef<CanvasRenderingContext2D | null>(null);
-  const socket = io("http://localhost:3001"); // Assuming your Socket.IO server is running on port 3001
-
-  const colors = [
-    { name: "Gold", value: "#FFD666" },
-    { name: "Terracotta", value: "#E89F71" },
-    { name: "Sage", value: "#9FBC8F" },
-    { name: "Sky", value: "#A8DADC" },
-    { name: "Peach", value: "#FFB5A0" },
-  ];
-
-  const lastPos = useRef<{ x: number; y: number } | null>(null);
+export function ScribbleRoom({ roomName, partnerName, sessionId, onBack, onComplete }: ScribbleRoomProps) {
+  const [socket, setSocket] = useState<Socket | null>(null);
+  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const [isCollaborative] = useState(!!partnerName);
+  const [isMinting, setIsMinting] = useState(false);
+  const { account } = useWallet();
+  const { toast } = useToast();
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          setTimeout(onComplete, 500);
-          return 0;
-        }
-        return prev - 1;
+    const newSocket = io(window.location.origin);
+    setSocket(newSocket);
+
+    newSocket.on("connect", () => {
+      newSocket.emit("join_scribble", {
+        roomId: sessionId,
+        address: account,
+        nickname: partnerName || "Solo",
+        isCollaborative: !!partnerName,
       });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [onComplete]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    canvas.width = canvas.offsetWidth * 2;
-    canvas.height = canvas.offsetHeight * 2;
-    canvas.style.width = `${canvas.offsetWidth}px`;
-    canvas.style.height = `${canvas.offsetHeight}px`;
-
-    const context = canvas.getContext("2d");
-    if (!context) return;
-
-    context.scale(2, 2);
-    context.lineCap = "round";
-    context.strokeStyle = color;
-    context.lineWidth = 5;
-    contextRef.current = context;
-
-    // Socket.IO event listeners
-    socket.on("connect", () => {
-      console.log("Connected to server");
-      socket.emit("joinRoom", roomName);
     });
 
-    socket.on("draw", (data) => {
-      if (!contextRef.current) return;
-      contextRef.current.strokeStyle = data.color;
-      contextRef.current.lineWidth = data.lineWidth;
-      contextRef.current.beginPath();
-      contextRef.current.moveTo(data.startX, data.startY);
-      contextRef.current.lineTo(data.endX, data.endY);
-      contextRef.current.stroke();
+    newSocket.on("remote_stroke", (stroke: Stroke) => {
+      setStrokes((prev) => [...prev, stroke]);
     });
 
-    socket.on("clear", () => {
-      clearCanvas();
+    newSocket.on("drawing_history", (drawings: any[]) => {
+      if (drawings.length > 0) {
+        try {
+          const lastDrawing = drawings[drawings.length - 1];
+          const parsedStrokes = JSON.parse(lastDrawing.strokes);
+          setStrokes(parsedStrokes);
+        } catch (error) {
+          console.error("Error loading drawing history:", error);
+        }
+      }
     });
 
-    socket.on("disconnect", () => {
-      console.log("Disconnected from server");
+    newSocket.on("drawing_saved", ({ drawingId }) => {
+      toast({
+        title: "Drawing saved!",
+        description: "Your drawing has been saved to the database.",
+      });
     });
 
     return () => {
-      socket.off("connect");
-      socket.off("draw");
-      socket.off("clear");
-      socket.off("disconnect");
-      socket.disconnect();
+      newSocket.close();
     };
-  }, [color, roomName, socket]); // Include socket in dependency array
+  }, [sessionId, account, partnerName, toast]);
 
-  const startDrawing = ({ nativeEvent }: React.MouseEvent<HTMLCanvasElement>) => {
-    const { offsetX, offsetY } = nativeEvent;
-    if (!contextRef.current) return;
-    contextRef.current.beginPath();
-    contextRef.current.moveTo(offsetX, offsetY);
-    lastPos.current = { x: offsetX, y: offsetY };
-    setIsDrawing(true);
+  const handleStrokeAdded = (stroke: Stroke) => {
+    setStrokes((prev) => [...prev, stroke]);
+    socket?.emit("scribble_stroke", { stroke, roomId: sessionId });
   };
 
-  const draw = ({ nativeEvent }: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!isDrawing || !contextRef.current) return;
-    const { offsetX, offsetY } = nativeEvent;
+  const handleSave = async (imageData: string) => {
+    if (!socket) return;
+    socket.emit("save_drawing", {
+      roomId: sessionId,
+      strokes: JSON.stringify(strokes),
+      isCollaborative,
+    });
+  };
 
-    if (lastPos.current && socket) {
-      // Send stroke to partner
-      socket.emit("draw", {
-        room: roomName,
-        startX: lastPos.current.x,
-        startY: lastPos.current.y,
-        endX: offsetX,
-        endY: offsetY,
-        color,
-        lineWidth: 5,
+  const handleMintNFT = async (imageData: string) => {
+    if (!imageData || !account) {
+      toast({
+        title: "Error",
+        description: "No drawing to mint",
+        variant: "destructive",
       });
+      return;
     }
 
-    contextRef.current.lineTo(offsetX, offsetY);
-    contextRef.current.stroke();
-    lastPos.current = { x: offsetX, y: offsetY };
-  };
+    setIsMinting(true);
+    try {
+      const ipfsResponse = await fetch("/api/ipfs/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ canvasData: imageData }),
+      });
 
-  const stopDrawing = () => {
-    if (!contextRef.current) return;
-    contextRef.current.closePath();
-    setIsDrawing(false);
-    lastPos.current = null;
-  };
+      if (!ipfsResponse.ok) {
+        throw new Error("IPFS upload failed");
+      }
 
-  const clearCanvas = () => {
-    const canvas = canvasRef.current;
-    if (!canvas || !contextRef.current) return;
-    contextRef.current.clearRect(0, 0, canvas.width, canvas.height);
-    console.log("Canvas cleared");
-  };
+      const { cid } = await ipfsResponse.json();
 
-  const handleClearCanvas = () => {
-    clearCanvas();
-    if (socket) {
-      socket.emit("clear", roomName);
+      if (socket) {
+        socket.emit("save_drawing", {
+          roomId: sessionId,
+          strokes: JSON.stringify(strokes),
+          isCollaborative,
+        });
+      }
+
+      const aptosWindow = window as any;
+      if (aptosWindow.aptos) {
+        const txnHash = await aptosWindow.aptos.signAndSubmitTransaction({
+          data: {
+            function: "0xd92600c59a919bfb90ddfc974ba6f2f82fdaacdfc716d1a565901fc2a40864f7::core::mint_scribble",
+            typeArguments: [],
+            functionArguments: [
+              cid,
+              `https://gateway.pinata.cloud/ipfs/${cid}`,
+              isCollaborative ? (partnerName || "Solo") : "Solo",
+            ],
+          },
+        });
+
+        toast({
+          title: "NFT Minted!",
+          description: `Transaction: ${txnHash}`,
+        });
+      }
+    } catch (error) {
+      console.error("Minting error:", error);
+      toast({
+        title: "Error",
+        description: "Failed to mint NFT. Check console.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsMinting(false);
     }
-  };
-
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
-  };
+  }
 
   return (
-    <div className="h-screen flex flex-col grain-texture">
+    <div className="min-h-screen grain-texture flex flex-col">
       {/* Header */}
-      <div className="border-b bg-card/50 backdrop-blur-sm flex-shrink-0">
-        <div className="max-w-full mx-auto px-4 py-4">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onBack}
-                data-testid="button-back"
-                className="rounded-full flex-shrink-0"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-              <div className="min-w-0">
-                <h2 className="font-serif text-xl truncate">{roomName}</h2>
-                <p className="text-sm text-muted-foreground truncate">
-                  with {partnerName} (anonymous)
-                </p>
-              </div>
-            </div>
-            <div className="text-center flex-shrink-0">
-              <div className="text-2xl font-serif tabular-nums">
-                {formatTime(timeRemaining)}
-              </div>
-              <p className="text-xs text-muted-foreground">remaining</p>
+      <header className="border-b bg-white/50 backdrop-blur-sm sticky top-0 z-50">
+        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onBack}
+              data-testid="button-back"
+              className="rounded-full"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div>
+              <h1 className="text-2xl font-serif">{roomName}</h1>
+              <p className="text-sm text-muted-foreground">
+                {isCollaborative ? `Drawing with ${partnerName}` : "Solo drawing"}
+              </p>
             </div>
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col lg:flex-row gap-4 p-4 overflow-hidden">
-        {/* Canvas Area */}
-        <div className="flex-1 flex flex-col min-h-0">
-          <Card className="flex-1 p-4 overflow-hidden">
-            <canvas
-              ref={canvasRef}
-              onMouseDown={startDrawing}
-              onMouseMove={draw}
-              onMouseUp={stopDrawing}
-              onMouseLeave={stopDrawing}
-              className="w-full h-full bg-background/50 rounded-xl cursor-crosshair"
-              data-testid="canvas-drawing"
-            />
-          </Card>
+      {/* Canvas Area */}
+      <main className="flex-1 overflow-auto p-4">
+        <div className="max-w-6xl mx-auto">
+          <Canvas
+            roomId={sessionId}
+            isCollaborative={isCollaborative}
+            onStrokeAdded={handleStrokeAdded}
+            strokes={strokes}
+            onSave={handleSave}
+          />
         </div>
+      </main>
 
-        {/* Controls Sidebar - Floats on mobile, fixed on desktop */}
-        <div className="lg:w-72 flex flex-col gap-4 h-fit">
-          {/* Color Picker */}
-          <Card className="p-4 space-y-4">
-            <h3 className="font-serif text-lg">Colors</h3>
-            <div className="grid grid-cols-5 lg:grid-cols-1 gap-2">
-              {colors.map((c) => (
-                <button
-                  key={c.value}
-                  onClick={() => setColor(c.value)}
-                  className={`aspect-square rounded-xl transition-all hover-elevate ${
-                    color === c.value ? "ring-2 ring-foreground scale-110" : ""
-                  }`}
-                  style={{ backgroundColor: c.value }}
-                  data-testid={`button-color-${c.name.toLowerCase()}`}
-                  title={c.name}
-                />
-              ))}
-            </div>
-          </Card>
-
-          {/* Actions */}
-          <Card className="p-4 space-y-2">
-            <Button
-              variant="outline"
-              className="w-full justify-start gap-3"
-              onClick={handleClearCanvas}
-              data-testid="button-clear"
-            >
-              <Eraser className="h-4 w-4" />
-              Clear Canvas
-            </Button>
-            <Button
-              variant="outline"
-              className="w-full justify-start gap-3"
-              onClick={() => console.log("Download artwork")}
-              data-testid="button-download"
-            >
-              <Download className="h-4 w-4" />
-              Save Artwork
-            </Button>
-          </Card>
+      {/* Mint Button */}
+      <footer className="border-t bg-white/50 backdrop-blur-sm p-4">
+        <div className="max-w-6xl mx-auto flex justify-end">
+          <Button
+            onClick={() => {
+              const canvas = document.querySelector("canvas") as HTMLCanvasElement;
+              handleMintNFT(canvas.toDataURL("image/png"));
+            }}
+            disabled={isMinting}
+            className="gap-2"
+            data-testid="button-mint-nft"
+          >
+            <Sparkles className="h-4 w-4" />
+            {isMinting ? "Minting..." : "Mint as NFT"}
+          </Button>
         </div>
-      </div>
+      </footer>
     </div>
   );
 }
