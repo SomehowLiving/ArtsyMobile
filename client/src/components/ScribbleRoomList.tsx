@@ -22,7 +22,7 @@ interface RoomUser {
 
 interface ScribbleRoomListProps {
   onBack: () => void;
-  onSelectRoom: (roomId: string, sessionId: string, partnerNickname?: string) => void;
+  onSelectRoom: (roomId: string, sessionId: string, partnerNickname?: string, partnerAddress?: string) => void;
 }
 
 const rooms: ScribbleRoom[] = [
@@ -73,9 +73,9 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
     });
 
     // Listen for session started by partner
-    newSocket.on("session_started", (data: { sessionId: string; roomId: string; partnerNickname: string }) => {
+    newSocket.on("session_started", (data: { sessionId: string; roomId: string; partnerNickname: string; partnerAddress: string }) => {
       setSelectedRoomId(data.roomId);
-      onSelectRoom(data.roomId, data.sessionId, data.partnerNickname);
+      onSelectRoom(data.roomId, data.sessionId, data.partnerNickname, data.partnerAddress);
     });
 
     return () => {
@@ -113,7 +113,7 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
         partnerAddress: userAddress,
         partnerNickname: userNickname,
       });
-      onSelectRoom(selectedRoomId, sessionId, userNickname);
+      onSelectRoom(selectedRoomId, sessionId, userNickname, userAddress);
     }
   };
 

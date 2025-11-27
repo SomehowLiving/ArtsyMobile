@@ -139,28 +139,26 @@ function AppContent() {
   const handleRoomSelect = (roomId: string, sessionId: string, partnerNickname?: string, partnerAddress?: string) => {
     setSelectedRoom(roomId);
 
-    // Store session info with partner nickname and address
-    if (partnerNickname && partnerAddress) {
-      const roomNames: Record<string, string> = {
-        "work-stress": "Work Stress",
-        "anxiety": "Anxiety & Overthinking",
-        "loneliness": "Loneliness & Connection",
-        "relationship": "Relationship Pain",
-        "motivation": "Life Direction & Motivation",
-        "listen": "I just need someone to listen",
-        "stress": "Draw Through Stress",
-        "wordless": "Express Without Words",
-        "healing": "Hope & Healing Colors",
-        "doodle": "Just Wanna Doodle",
-      };
+    // Room name mappings
+    const roomNames: Record<string, string> = {
+      "work-stress": "Work Stress",
+      "anxiety": "Anxiety & Overthinking",
+      "loneliness": "Loneliness & Connection",
+      "relationship": "Relationship Pain",
+      "motivation": "Life Direction & Motivation",
+      "listen": "I just need someone to listen",
+      "stress": "Draw Through Stress",
+      "wordless": "Express Without Words",
+      "healing": "Hope & Healing Colors",
+      "doodle": "Just Wanna Doodle",
+    };
 
-      setSessionInfo({
-        partnerNickname,
-        roomName: roomNames[roomId] || roomId,
-        sessionId,
-        partnerAddress,
-      });
-    }
+    setSessionInfo({
+      partnerNickname: partnerNickname || "Partner",
+      roomName: roomNames[roomId] || roomId,
+      sessionId,
+      partnerAddress: partnerAddress || account || "",
+    });
 
     if (screen === "support-list") {
       setScreen("chat");
