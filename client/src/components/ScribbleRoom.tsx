@@ -25,7 +25,13 @@ interface ScribbleRoomProps {
   onComplete?: () => void;
 }
 
-export function ScribbleRoom({ roomName, partnerName, sessionId, onBack, onComplete }: ScribbleRoomProps) {
+export function ScribbleRoom({
+  roomName,
+  partnerName,
+  sessionId,
+  onBack,
+  onComplete,
+}: ScribbleRoomProps) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [isCollaborative] = useState(!!partnerName);
@@ -88,6 +94,69 @@ export function ScribbleRoom({ roomName, partnerName, sessionId, onBack, onCompl
     });
   };
 
+  // const handleMintNFT = async (imageData: string) => {
+  //   if (!imageData || !account) {
+  //     toast({
+  //       title: "Error",
+  //       description: "No drawing to mint",
+  //       variant: "destructive",
+  //     });
+  //     return;
+  //   }
+
+  //   setIsMinting(true);
+  //   try {
+  //     const ipfsResponse = await fetch("/api/ipfs/upload", {
+  //       method: "POST",
+  //       headers: { "Content-Type": "application/json" },
+  //       body: JSON.stringify({ canvasData: imageData }),
+  //     });
+
+  //     if (!ipfsResponse.ok) {
+  //       throw new Error("IPFS upload failed");
+  //     }
+
+  //     const { cid } = await ipfsResponse.json();
+
+  //     if (socket) {
+  //       socket.emit("save_drawing", {
+  //         roomId: sessionId,
+  //         strokes: JSON.stringify(strokes),
+  //         isCollaborative,
+  //       });
+  //     }
+
+  //     const aptosWindow = window as any;
+  //     if (aptosWindow.aptos) {
+  //       const txnHash = await aptosWindow.aptos.signAndSubmitTransaction({
+  //         data: {
+  //           function:
+  //             "0xd92600c59a919bfb90ddfc974ba6f2f82fdaacdfc716d1a565901fc2a40864f7::core::mint_scribble",
+  //           typeArguments: [],
+  //           functionArguments: [
+  //             cid,
+  //             `https://gateway.pinata.cloud/ipfs/${cid}`,
+  //             isCollaborative ? partnerName || "Solo" : "Solo",
+  //           ],
+  //         },
+  //       });
+
+  //       toast({
+  //         title: "NFT Minted!",
+  //         description: `Transaction: ${txnHash}`,
+  //       });
+  //     }
+  //   } catch (error) {
+  //     console.error("Minting error:", error);
+  //     toast({
+  //       title: "Error",
+  //       description: "Failed to mint NFT. Check console.",
+  //       variant: "destructive",
+  //     });
+  //   } finally {
+  //     setIsMinting(false);
+  //   }
+  // };
   const handleMintNFT = async (imageData: string) => {
     if (!imageData || !account) {
       toast({
@@ -122,39 +191,59 @@ export function ScribbleRoom({ roomName, partnerName, sessionId, onBack, onCompl
 
       const aptosWindow = window as any;
       if (aptosWindow.aptos) {
-        const txnHash = await aptosWindow.aptos.signAndSubmitTransaction({
-          data: {
-            function: "0xd92600c59a919bfb90ddfc974ba6f2f82fdaacdfc716d1a565901fc2a40864f7::core::mint_scribble",
-            typeArguments: [],
-            functionArguments: [
-              cid,
-              `https://gateway.pinata.cloud/ipfs/${cid}`,
-              isCollaborative ? (partnerName || "Solo") : "Solo",
-            ],
-          },
+        // Generate a session ID (timestamp-based)
+        const sessionIdNum = Math.floor(Date.now() / 1000);
+
+        // Build participant list - for solo, just include self
+        const participants = [account];
+
+        console.log("Minting with params:", {
+          sessionId: sessionIdNum,
+          participants,
+          roomName,
+          cid,
         });
+
+        // Use the transaction payload format
+        const payload = {
+          type: "entry_function_payload",
+          function:
+            "0xd92600c59a919bfb90ddfc974ba6f2f82fdaacdfc716d1a565901fc2a40864f7::core::mint_group_scribble",
+          type_arguments: [],
+          arguments: [
+            sessionIdNum.toString(), // session_id: u64 (as string)
+            participants, // participant_addresses: vector<address>
+            roomName, // room_name: String
+            cid, // canvas_ipfs_cid: String
+          ],
+        };
+
+        const response =
+          await aptosWindow.aptos.signAndSubmitTransaction(payload);
+
+        console.log("Mint response:", response);
 
         toast({
           title: "NFT Minted!",
-          description: `Transaction: ${txnHash}`,
+          description: `Transaction hash: ${response.hash || response}`,
         });
       }
     } catch (error) {
       console.error("Minting error:", error);
       toast({
         title: "Error",
-        description: "Failed to mint NFT. Check console.",
+        description:
+          error instanceof Error ? error.message : "Failed to mint NFT",
         variant: "destructive",
       });
     } finally {
       setIsMinting(false);
     }
-  }
-
+  };
   return (
     <div className="min-h-screen grain-texture flex flex-col">
       {/* Header */}
-      <header className="border-b bg-white/50 backdrop-blur-sm sticky top-0 z-50">
+      <header className="border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-50">
         <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Button
@@ -162,17 +251,35 @@ export function ScribbleRoom({ roomName, partnerName, sessionId, onBack, onCompl
               size="icon"
               onClick={onBack}
               data-testid="button-back"
-              className="rounded-full"
+              className="rounded-full hover-elevate"
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
             <div>
               <h1 className="text-2xl font-serif">{roomName}</h1>
               <p className="text-sm text-muted-foreground">
-                {isCollaborative ? `Drawing with ${partnerName}` : "Solo drawing"}
+                {isCollaborative
+                  ? `Drawing with ${partnerName}`
+                  : "Solo drawing"}
               </p>
             </div>
           </div>
+
+          {/* Mint Button - Top Right */}
+          <Button
+            onClick={() => {
+              const canvas = document.querySelector(
+                "canvas",
+              ) as HTMLCanvasElement;
+              handleMintNFT(canvas.toDataURL("image/png"));
+            }}
+            disabled={isMinting}
+            className="gap-2"
+            data-testid="button-mint-nft"
+          >
+            <Sparkles className="h-4 w-4" />
+            {isMinting ? "Minting..." : "Mint as NFT"}
+          </Button>
         </div>
       </header>
 
@@ -188,24 +295,6 @@ export function ScribbleRoom({ roomName, partnerName, sessionId, onBack, onCompl
           />
         </div>
       </main>
-
-      {/* Mint Button */}
-      <footer className="border-t bg-white/50 backdrop-blur-sm p-4">
-        <div className="max-w-6xl mx-auto flex justify-end">
-          <Button
-            onClick={() => {
-              const canvas = document.querySelector("canvas") as HTMLCanvasElement;
-              handleMintNFT(canvas.toDataURL("image/png"));
-            }}
-            disabled={isMinting}
-            className="gap-2"
-            data-testid="button-mint-nft"
-          >
-            <Sparkles className="h-4 w-4" />
-            {isMinting ? "Minting..." : "Mint as NFT"}
-          </Button>
-        </div>
-      </footer>
     </div>
   );
 }
