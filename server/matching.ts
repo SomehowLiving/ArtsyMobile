@@ -1,8 +1,4 @@
-
-import Redis from "ioredis";
 import { log } from "./app";
-
-const redis = new Redis(process.env.REDIS_URL || "redis://localhost:6379");
 
 interface QueueEntry {
   userId: string;
@@ -19,6 +15,11 @@ interface Session {
   startedAt: number;
 }
 
+// In-memory storage for matching queues and sessions
+const queues = new Map<string, QueueEntry[]>();
+const sessions = new Map<number, Session>();
+const userQueues = new Map<string, string>();
+
 export class MatchingService {
   // Add user to matching queue
   async joinQueue(
@@ -29,18 +30,17 @@ export class MatchingService {
     const queueKey = `queue:${roomId}`;
     
     // Check if user already in queue
-    const existingEntry = await redis.get(`user:${userId}:queue`);
-    if (existingEntry) {
+    if (userQueues.has(userId)) {
       const position = await this.getQueuePosition(userId, roomId);
       return { matched: false, queuePosition: position };
     }
 
     // Get queue members
-    const queueMembers = await redis.zrange(queueKey, 0, -1);
+    const queue = queues.get(queueKey) || [];
     
     // Try to find a match
-    for (const member of queueMembers) {
-      const entry: QueueEntry = JSON.parse(member);
+    for (let i = 0; i < queue.length; i++) {
+      const entry = queue[i];
       
       // Don't match with self
       if (entry.userId === userId) continue;
@@ -54,8 +54,8 @@ export class MatchingService {
         const sessionId = Date.now();
         
         // Remove matched user from queue
-        await redis.zrem(queueKey, member);
-        await redis.del(`user:${entry.userId}:queue`);
+        queue.splice(i, 1);
+        userQueues.delete(entry.userId);
         
         // Create session
         const session: Session = {
@@ -66,11 +66,7 @@ export class MatchingService {
           startedAt: Date.now(),
         };
         
-        await redis.setex(
-          `session:${sessionId}`,
-          3600, // 1 hour TTL
-          JSON.stringify(session)
-        );
+        sessions.set(sessionId, session);
         
         log(`Matched ${userId} with ${entry.userId} in ${roomId}`, "matching");
         
@@ -86,8 +82,9 @@ export class MatchingService {
       joinedAt: Date.now(),
     };
     
-    await redis.zadd(queueKey, matchingScore, JSON.stringify(entry));
-    await redis.setex(`user:${userId}:queue`, 300, roomId); // 5 min TTL
+    queue.push(entry);
+    queues.set(queueKey, queue);
+    userQueues.set(userId, roomId);
     
     const position = await this.getQueuePosition(userId, roomId);
     log(`User ${userId} joined queue for ${roomId}, position: ${position}`, "matching");
@@ -97,30 +94,26 @@ export class MatchingService {
 
   // Leave queue
   async leaveQueue(userId: string): Promise<void> {
-    const roomId = await redis.get(`user:${userId}:queue`);
+    const roomId = userQueues.get(userId);
     if (!roomId) return;
     
     const queueKey = `queue:${roomId}`;
-    const members = await redis.zrange(queueKey, 0, -1);
+    const queue = queues.get(queueKey) || [];
     
-    for (const member of members) {
-      const entry: QueueEntry = JSON.parse(member);
-      if (entry.userId === userId) {
-        await redis.zrem(queueKey, member);
-        await redis.del(`user:${userId}:queue`);
-        break;
-      }
+    const index = queue.findIndex(entry => entry.userId === userId);
+    if (index !== -1) {
+      queue.splice(index, 1);
+      userQueues.delete(userId);
     }
   }
 
   // Get queue position
   async getQueuePosition(userId: string, roomId: string): Promise<number> {
     const queueKey = `queue:${roomId}`;
-    const members = await redis.zrange(queueKey, 0, -1);
+    const queue = queues.get(queueKey) || [];
     
-    for (let i = 0; i < members.length; i++) {
-      const entry: QueueEntry = JSON.parse(members[i]);
-      if (entry.userId === userId) {
+    for (let i = 0; i < queue.length; i++) {
+      if (queue[i].userId === userId) {
         return i + 1;
       }
     }
@@ -130,27 +123,27 @@ export class MatchingService {
 
   // Get session
   async getSession(sessionId: number): Promise<Session | null> {
-    const data = await redis.get(`session:${sessionId}`);
-    return data ? JSON.parse(data) : null;
+    return sessions.get(sessionId) || null;
   }
 
-  // Clean up old queue entries (call periodically)
+  // Clean up old queue entries
   async cleanupQueues(): Promise<void> {
-    const pattern = "queue:*";
-    const keys = await redis.keys(pattern);
     const now = Date.now();
     
-    for (const key of keys) {
-      const members = await redis.zrange(key, 0, -1);
-      
-      for (const member of members) {
-        const entry: QueueEntry = JSON.parse(member);
-        
+    for (const [key, queue] of queues.entries()) {
+      const filteredQueue = queue.filter(entry => {
         // Remove entries older than 5 minutes
         if (now - entry.joinedAt > 300000) {
-          await redis.zrem(key, member);
-          await redis.del(`user:${entry.userId}:queue`);
+          userQueues.delete(entry.userId);
+          return false;
         }
+        return true;
+      });
+      
+      if (filteredQueue.length === 0) {
+        queues.delete(key);
+      } else {
+        queues.set(key, filteredQueue);
       }
     }
   }
