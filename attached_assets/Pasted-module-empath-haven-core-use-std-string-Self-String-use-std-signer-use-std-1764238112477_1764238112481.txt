@@ -1,0 +1,439 @@
+module empath_haven::core {
+    use std::string::{Self, String};
+    use std::signer;
+    use std::vector;
+    use std::option;
+    use aptos_framework::timestamp;
+    use aptos_framework::event;
+    use aptos_token_objects::aptos_token;
+    use aptos_token_objects::collection;
+    use aptos_std::table::{Self, Table};
+
+    /// Error codes
+    const E_PROFILE_EXISTS: u64 = 1;
+    const E_PROFILE_NOT_FOUND: u64 = 2;
+    const E_INVALID_FEEDBACK: u64 = 3;
+    const E_CANNOT_RATE_SELF: u64 = 4;
+    const E_TOO_MANY_PARTICIPANTS: u64 = 5;
+    const E_NO_PARTICIPANTS: u64 = 6;
+    const E_DUPLICATE_PARTICIPANT: u64 = 7;
+
+    /// Feedback types
+    const FEEDBACK_SUPPORTED: u8 = 1;  // 💜
+    const FEEDBACK_NICE: u8 = 2;        // 👍
+    const FEEDBACK_UNSAFE: u8 = 3;      // ⛔
+
+    /// Reputation points
+    const POINTS_SUPPORTED: u64 = 10;
+    const POINTS_NICE: u64 = 5;
+    const PENALTY_UNSAFE: u64 = 15;
+
+    /// Scribble room limits
+    const MAX_SCRIBBLE_PARTICIPANTS: u64 = 5;
+
+    /// Collection for NFTs
+    const COLLECTION_NAME: vector<u8> = b"Empath Haven Memories";
+
+    /// User profile - the ONLY user state we store
+    struct UserProfile has key {
+        nickname: String,
+        avatar_id: u8,
+        support_score: u64,
+        openness_score: u64,
+        total_sessions: u64,
+        created_at: u64,
+    }
+
+    /// Optional: Note hash registry (only if user wants verification)
+    struct NoteRegistry has key {
+        notes: Table<u64, vector<u8>>, // session_id -> content_hash
+    }
+
+    /// Events
+    #[event]
+    struct FeedbackEvent has drop, store {
+        from: address,
+        to: address,
+        feedback_type: u8,
+        timestamp: u64,
+    }
+
+    #[event]
+    struct ProfileEvent has drop, store {
+        user: address,
+        event_type: String,
+        timestamp: u64,
+    }
+
+    /// Initialize module
+    /// Private initializer (Move requires `init_module` to be private)
+    fun init_module_internal(account: &signer) {
+        collection::create_unlimited_collection(
+            account,
+            string::utf8(b"Co-created art from moments of connection"), // display name (String)
+            string::utf8(COLLECTION_NAME),                            // convert vector<u8> -> String
+            option::none(),
+            string::utf8(b"https://empathaven.art"),
+        );
+    }
+
+    /// Public entry you can actually call from CLI / wallet to create the collection.
+    /// This intentionally has a different name so Move doesn't force it to be private.
+    public entry fun create_collection_entry(account: &signer) {
+        // Optional: you could check for an existing collection here if the collection API exposes such a check.
+        // For now we call the same create function. Calling this twice will abort if the collection already exists.
+        init_module_internal(account);
+    }
+
+    /// Create profile (ONE TIME per wallet)
+    public entry fun create_profile(
+        user: &signer,
+        nickname: String,
+        avatar_id: u8,
+    ) {
+        let user_addr = signer::address_of(user);
+        assert!(!exists<UserProfile>(user_addr), E_PROFILE_EXISTS);
+
+        move_to(user, UserProfile {
+            nickname,
+            avatar_id,
+            support_score: 0,
+            openness_score: 0,
+            total_sessions: 0,
+            created_at: timestamp::now_seconds(),
+        });
+
+        event::emit(ProfileEvent {
+            user: user_addr,
+            event_type: string::utf8(b"profile_created"),
+            timestamp: timestamp::now_seconds(),
+        });
+    }
+
+    /// Submit feedback after session (THE MAIN INTERACTION)
+    /// For 1-on-1 sessions (Support Rooms)
+    public entry fun submit_feedback(
+        user: &signer,
+        partner_address: address,
+        feedback_type: u8,
+        session_id: u64,
+    ) acquires UserProfile {
+        let user_addr = signer::address_of(user);
+        
+        // Validation
+        assert!(user_addr != partner_address, E_CANNOT_RATE_SELF);
+        assert!(
+            feedback_type == FEEDBACK_SUPPORTED || 
+            feedback_type == FEEDBACK_NICE || 
+            feedback_type == FEEDBACK_UNSAFE,
+            E_INVALID_FEEDBACK
+        );
+        assert!(exists<UserProfile>(partner_address), E_PROFILE_NOT_FOUND);
+
+        // Update partner's reputation
+        update_reputation(partner_address, feedback_type);
+
+        // Increment session counts for both users
+        increment_session_count(partner_address);
+        
+        if (exists<UserProfile>(user_addr)) {
+            increment_session_count(user_addr);
+        };
+
+        // Emit event
+        event::emit(FeedbackEvent {
+            from: user_addr,
+            to: partner_address,
+            feedback_type,
+            timestamp: timestamp::now_seconds(),
+        });
+    }
+
+    /// Submit feedback for multiple participants (Scribble Rooms with groups)
+    /// Each user rates each other participant separately
+    public entry fun submit_feedback_batch(
+        user: &signer,
+        partner_addresses: vector<address>,
+        feedback_types: vector<u8>,
+        session_id: u64,
+    ) acquires UserProfile {
+        let user_addr = signer::address_of(user);
+        let num_partners = vector::length(&partner_addresses);
+        
+        // Validation
+        assert!(num_partners > 0, E_NO_PARTICIPANTS);
+        assert!(num_partners <= MAX_SCRIBBLE_PARTICIPANTS, E_TOO_MANY_PARTICIPANTS);
+        assert!(num_partners == vector::length(&feedback_types), E_INVALID_FEEDBACK);
+        
+        // Check for duplicates and self-rating
+        let i = 0;
+        while (i < num_partners) {
+            let partner = *vector::borrow(&partner_addresses, i);
+            assert!(partner != user_addr, E_CANNOT_RATE_SELF);
+            assert!(exists<UserProfile>(partner), E_PROFILE_NOT_FOUND);
+            
+            // Check no duplicates
+            let j = i + 1;
+            while (j < num_partners) {
+                assert!(partner != *vector::borrow(&partner_addresses, j), E_DUPLICATE_PARTICIPANT);
+                j = j + 1;
+            };
+            
+            i = i + 1;
+        };
+
+        // Process each feedback
+        i = 0;
+        while (i < num_partners) {
+            let partner = *vector::borrow(&partner_addresses, i);
+            let feedback = *vector::borrow(&feedback_types, i);
+            
+            assert!(
+                feedback == FEEDBACK_SUPPORTED || 
+                feedback == FEEDBACK_NICE || 
+                feedback == FEEDBACK_UNSAFE,
+                E_INVALID_FEEDBACK
+            );
+
+            // Update reputation
+            update_reputation(partner, feedback);
+            
+            // Emit event
+            event::emit(FeedbackEvent {
+                from: user_addr,
+                to: partner,
+                feedback_type: feedback,
+                timestamp: timestamp::now_seconds(),
+            });
+            
+            i = i + 1;
+        };
+
+        // Increment session count once for the user
+        if (exists<UserProfile>(user_addr)) {
+            increment_session_count(user_addr);
+        };
+    }
+
+    /// Helper function to update reputation
+    fun update_reputation(user_addr: address, feedback_type: u8) acquires UserProfile {
+        let profile = borrow_global_mut<UserProfile>(user_addr);
+        
+        if (feedback_type == FEEDBACK_SUPPORTED) {
+            profile.support_score = profile.support_score + POINTS_SUPPORTED;
+            profile.openness_score = profile.openness_score + POINTS_SUPPORTED;
+        } else if (feedback_type == FEEDBACK_NICE) {
+            profile.support_score = profile.support_score + POINTS_NICE;
+            profile.openness_score = profile.openness_score + POINTS_NICE;
+        } else {
+            // Unsafe feedback - reduce scores
+            if (profile.support_score >= PENALTY_UNSAFE) {
+                profile.support_score = profile.support_score - PENALTY_UNSAFE;
+            } else {
+                profile.support_score = 0;
+            };
+            if (profile.openness_score >= PENALTY_UNSAFE) {
+                profile.openness_score = profile.openness_score - PENALTY_UNSAFE;
+            } else {
+                profile.openness_score = 0;
+            };
+        };
+    }
+
+    /// Helper function to increment session count
+    fun increment_session_count(user_addr: address) acquires UserProfile {
+        let profile = borrow_global_mut<UserProfile>(user_addr);
+        profile.total_sessions = profile.total_sessions + 1;
+    }
+
+    /// Mint scribble NFT for group sessions (1-5 participants)
+    /// Any participant can mint, partner list is included in metadata
+    public entry fun mint_group_scribble(
+        user: &signer,
+        session_id: u64,
+        participant_addresses: vector<address>, // All participants INCLUDING yourself
+        room_name: String,
+        canvas_ipfs_cid: String,
+    ) acquires UserProfile {
+        let user_addr = signer::address_of(user);
+        let num_participants = vector::length(&participant_addresses);
+        
+        // Validation
+        assert!(num_participants > 0, E_NO_PARTICIPANTS);
+        assert!(num_participants <= MAX_SCRIBBLE_PARTICIPANTS, E_TOO_MANY_PARTICIPANTS);
+
+        // Create token name
+        let token_name = string::utf8(b"Memory #");
+        string::append(&mut token_name, u64_to_string(session_id));
+        
+        // Create description with all co-creators
+        let description = string::utf8(b"Co-created in ");
+        string::append(&mut description, room_name);
+        
+        if (num_participants == 1) {
+            string::append(&mut description, string::utf8(b" (Solo creation)"));
+        } else {
+            string::append(&mut description, string::utf8(b" with "));
+            
+            // Add nicknames of other participants
+            let i = 0;
+            let added_count = 0;
+            while (i < num_participants && added_count < 4) { // Max 4 names shown
+                let participant = *vector::borrow(&participant_addresses, i);
+                
+                // Skip self
+                if (participant != user_addr && exists<UserProfile>(participant)) {
+                    if (added_count > 0) {
+                        string::append(&mut description, string::utf8(b", "));
+                    };
+                    
+                    let partner_profile = borrow_global<UserProfile>(participant);
+                    string::append(&mut description, partner_profile.nickname);
+                    added_count = added_count + 1;
+                };
+                
+                i = i + 1;
+            };
+            
+            // If more than 4 others, add "and X more"
+            let others_count = num_participants - 1; // Subtract self
+            if (others_count > added_count) {
+                string::append(&mut description, string::utf8(b", and "));
+                string::append(&mut description, u64_to_string((others_count - added_count)));
+                string::append(&mut description, string::utf8(b" more"));
+            };
+        };
+
+        // Full IPFS URI
+        let uri = string::utf8(b"ipfs://");
+        string::append(&mut uri, canvas_ipfs_cid);
+
+        // Mint to user's wallet
+        aptos_token::mint(
+            user,
+            string::utf8(COLLECTION_NAME),
+            description,
+            token_name,
+            uri,
+            vector::empty<String>(),
+            vector::empty<String>(),
+            vector::empty<vector<u8>>(),
+        );
+
+    }
+
+    /// Convenience function: Mint for 1-on-1 sessions (backward compatible)
+    public entry fun mint_scribble(
+        user: &signer,
+        session_id: u64,
+        partner_address: address,
+        room_name: String,
+        canvas_ipfs_cid: String,
+    ) acquires UserProfile {
+        let participants = vector::empty<address>();
+        vector::push_back(&mut participants, signer::address_of(user));
+        vector::push_back(&mut participants, partner_address);
+        
+        mint_group_scribble(user, session_id, participants, room_name, canvas_ipfs_cid);
+    }
+
+    /// Add note hash (OPTIONAL - only if user wants on-chain verification)
+    public entry fun add_note_hash(
+        user: &signer,
+        session_id: u64,
+        content_hash: vector<u8>,
+    ) acquires NoteRegistry {
+        let user_addr = signer::address_of(user);
+
+        // Initialize registry if needed
+        if (!exists<NoteRegistry>(user_addr)) {
+            move_to(user, NoteRegistry {
+                notes: table::new<u64, vector<u8>>(),
+            });
+        };
+
+        let registry = borrow_global_mut<NoteRegistry>(user_addr);
+        
+        // Add or update hash
+        if (table::contains(&registry.notes, session_id)) {
+            let existing = table::borrow_mut(&mut registry.notes, session_id);
+            *existing = content_hash;
+        } else {
+            table::add(&mut registry.notes, session_id, content_hash);
+        };
+    }
+
+    /// Helper: Convert u64 to string
+    fun u64_to_string(num: u64): String {
+        if (num == 0) return string::utf8(b"0");
+        
+        let chars = vector::empty<u8>();
+        let temp = num;
+        while (temp > 0) {
+            vector::push_back(&mut chars, ((temp % 10) as u8) + 48);
+            temp = temp / 10;
+        };
+        vector::reverse(&mut chars);
+        string::utf8(chars)
+    }
+
+    // ===== VIEW FUNCTIONS (FREE TO CALL) =====
+
+    #[view]
+    public fun get_profile(user_addr: address): (String, u8, u64, u64, u64) acquires UserProfile {
+        assert!(exists<UserProfile>(user_addr), E_PROFILE_NOT_FOUND);
+        let profile = borrow_global<UserProfile>(user_addr);
+        (
+            profile.nickname,
+            profile.avatar_id,
+            profile.support_score,
+            profile.openness_score,
+            profile.total_sessions
+        )
+    }
+
+    #[view]
+    public fun get_reputation(user_addr: address): (u64, u64) acquires UserProfile {
+        assert!(exists<UserProfile>(user_addr), E_PROFILE_NOT_FOUND);
+        let profile = borrow_global<UserProfile>(user_addr);
+        (profile.support_score, profile.openness_score)
+    }
+
+    #[view]
+    public fun profile_exists(user_addr: address): bool {
+        exists<UserProfile>(user_addr)
+    }
+
+    #[view]
+    public fun get_note_hash(user_addr: address, session_id: u64): vector<u8> acquires NoteRegistry {
+        if (!exists<NoteRegistry>(user_addr)) {
+            return vector::empty<u8>()
+        };
+        
+        let registry = borrow_global<NoteRegistry>(user_addr);
+        if (!table::contains(&registry.notes, session_id)) {
+            return vector::empty<u8>()
+        };
+        
+        *table::borrow(&registry.notes, session_id)
+    }
+
+    #[view]
+    public fun is_flagged(user_addr: address): bool acquires UserProfile {
+        if (!exists<UserProfile>(user_addr)) {
+            return false
+        };
+        
+        let profile = borrow_global<UserProfile>(user_addr);
+        // Flagged if both scores are very low
+        profile.support_score < 10 && profile.openness_score < 10
+    }
+
+    #[view]
+    public fun get_matching_score(user_addr: address): u64 acquires UserProfile {
+        assert!(exists<UserProfile>(user_addr), E_PROFILE_NOT_FOUND);
+        let profile = borrow_global<UserProfile>(user_addr);
+        // Weighted average for matching
+        (profile.support_score * 6 + profile.openness_score * 4) / 10
+    }
+}

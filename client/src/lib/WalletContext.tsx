@@ -8,6 +8,7 @@ interface WalletContextType {
   walletInstalled: boolean;
   connect: () => Promise<void>;
   disconnect: () => void;
+  createCollection: () => Promise<void>;
   createProfile: (nickname: string, avatarId: number) => Promise<void>;
   submitFeedback: (partnerId: string, feedbackType: number, sessionId: number) => Promise<void>;
   mintScribble: (sessionId: number, partnerId: string, roomName: string, ipfsCid: string) => Promise<void>;
@@ -63,6 +64,29 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }
     setAccount(null);
     setConnected(false);
+  };
+
+  const createCollection = async () => {
+    if (!window.aptos || !account) {
+      throw new Error("Wallet not connected");
+    }
+
+    const payload = {
+      type: "entry_function_payload",
+      function: `${MODULE_ADDRESS}::core::create_collection_entry`,
+      type_arguments: [],
+      arguments: [],
+    };
+
+    try {
+      const response = await window.aptos.signAndSubmitTransaction({ payload });
+      await aptos.waitForTransaction({
+        transactionHash: response.hash
+      });
+    } catch (error) {
+      console.error("Failed to create collection:", error);
+      throw error;
+    }
   };
 
   const createProfile = async (nickname: string, avatarId: number) => {
