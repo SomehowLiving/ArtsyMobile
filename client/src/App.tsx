@@ -38,6 +38,13 @@ interface UserProfile {
   opennessScore: number;
 }
 
+interface SessionInfo {
+  partnerNickname: string;
+  roomName: string;
+  sessionId: string;
+  partnerAddress: string;
+}
+
 function AppContent() {
   const [screen, setScreen] = useState<Screen>("landing");
   const [showWalletModal, setShowWalletModal] = useState(false);
@@ -48,9 +55,9 @@ function AppContent() {
     opennessScore: 0,
   });
   const [selectedRoom, setSelectedRoom] = useState<string>("");
-  const [sessionInfo, setSessionInfo] = useState<{ partnerNickname: string; roomName: string; sessionId: string; } | null>(null);
+  const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
 
-  const { account, connected, walletInstalled, connect, createProfile } = useWallet();
+  const { account, connected, walletInstalled, connect, createProfile, submitFeedback } = useWallet();
 
   // Load profile when wallet connects
   useEffect(() => {
@@ -129,11 +136,11 @@ function AppContent() {
     }
   };
 
-  const handleRoomSelect = (roomId: string, sessionId: string, partnerNickname?: string) => {
+  const handleRoomSelect = (roomId: string, sessionId: string, partnerNickname?: string, partnerAddress?: string) => {
     setSelectedRoom(roomId);
 
-    // Store session info with partner nickname
-    if (partnerNickname) {
+    // Store session info with partner nickname and address
+    if (partnerNickname && partnerAddress) {
       const roomNames: Record<string, string> = {
         "work-stress": "Work Stress",
         "anxiety": "Anxiety & Overthinking",
@@ -151,6 +158,7 @@ function AppContent() {
         partnerNickname,
         roomName: roomNames[roomId] || roomId,
         sessionId,
+        partnerAddress,
       });
     }
 
@@ -165,19 +173,27 @@ function AppContent() {
     setShowFeedbackModal(true);
   };
 
-  const handleFeedback = (rating: "positive" | "neutral" | "negative") => {
-    if (rating === "positive") {
-      setUserProfile((prev) => ({
-        ...prev,
-        supportScore: prev.supportScore + 1,
-        opennessScore: prev.opennessScore + 1,
-      }));
-    } else if (rating === "neutral") {
-      setUserProfile((prev) => ({
-        ...prev,
-        opennessScore: prev.opennessScore + 1,
-      }));
+  const handleFeedback = async (rating: "positive" | "neutral" | "negative") => {
+    // Map feedback to type: 1 = positive/supported, 2 = neutral/nice, 3 = negative/unsafe
+    const feedbackTypeMap: Record<string, number> = {
+      positive: 1,
+      neutral: 2,
+      negative: 3,
+    };
+
+    // Submit feedback to blockchain
+    if (sessionInfo && account) {
+      try {
+        const sessionIdNum = parseInt(sessionInfo.sessionId.split(":")[2]) || 0;
+        await submitFeedback(sessionInfo.partnerAddress, feedbackTypeMap[rating], sessionIdNum);
+        
+        // Reload profile to get updated scores from blockchain
+        await loadProfile();
+      } catch (error) {
+        console.error("Failed to submit feedback:", error);
+      }
     }
+
     setShowFeedbackModal(false);
     setScreen("home");
   };

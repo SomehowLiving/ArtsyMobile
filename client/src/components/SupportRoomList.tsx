@@ -24,7 +24,7 @@ interface SupportRoom {
 
 interface SupportRoomListProps {
   onBack: () => void;
-  onSelectRoom: (roomId: string, sessionId?: string, partnerNickname?: string) => void;
+  onSelectRoom: (roomId: string, sessionId: string, partnerNickname?: string, partnerAddress?: string) => void;
 }
 
 const rooms: SupportRoom[] = [
@@ -87,9 +87,9 @@ export function SupportRoomList({ onBack, onSelectRoom }: SupportRoomListProps) 
     });
 
     // Listen for session started by partner
-    newSocket.on("session_started", (data: { sessionId: string; roomId: string; partnerNickname: string }) => {
+    newSocket.on("session_started", (data: { sessionId: string; roomId: string; partnerNickname: string; partnerAddress: string }) => {
       setSelectedRoomId(data.roomId);
-      onSelectRoom(data.roomId, data.sessionId, data.partnerNickname);
+      onSelectRoom(data.roomId, data.sessionId, data.partnerNickname, data.partnerAddress);
     });
 
     return () => {
@@ -137,8 +137,8 @@ export function SupportRoomList({ onBack, onSelectRoom }: SupportRoomListProps) 
         partnerNickname: user.nickname,
       });
 
-      // Navigate to chat room with session info (pass nickname)
-      onSelectRoom(selectedRoomId, sessionId, user.nickname);
+      // Navigate to chat room with session info (pass nickname and address)
+      onSelectRoom(selectedRoomId, sessionId, user.nickname, user.address);
     }
   };
 
@@ -151,7 +151,7 @@ export function SupportRoomList({ onBack, onSelectRoom }: SupportRoomListProps) 
         partnerAddress: userAddress,
         partnerNickname: userNickname,
       });
-      onSelectRoom(selectedRoomId, sessionId, userNickname);
+      onSelectRoom(selectedRoomId, sessionId, userNickname, userAddress);
     }
   };
 
