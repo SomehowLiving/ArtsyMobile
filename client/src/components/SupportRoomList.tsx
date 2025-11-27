@@ -1,12 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Cloud, Heart, Zap, Moon, Sparkles, Ear, Users } from "lucide-react";
-import React from "react"; // Import React
+import { ArrowLeft, Cloud, Heart, Zap, Moon, Sparkles, Ear } from "lucide-react";
 
-// Assuming these are defined elsewhere or will be implemented
-declare function getUsersInRoom(roomId: string): { address: string; nickname: string }[];
-declare function fetchNotesFromBlockchain(address: string): Promise<string[]>;
 
 
 interface SupportRoom {
@@ -61,28 +56,6 @@ const rooms: SupportRoom[] = [
 ];
 
 export function SupportRoomList({ onBack, onSelectRoom }: SupportRoomListProps) {
-  // Placeholder for dynamic note fetching - this would typically be in a more
-  // appropriate component or context, possibly tied to a user's specific address.
-  // For this example, it's shown here as a conceptual addition.
-  const [notes, setNotes] = React.useState<{ [key: string]: string[] }>({});
-
-  React.useEffect(() => {
-    // This effect would ideally run when a user's address is known and relevant
-    // For demonstration, let's assume a user address is available.
-    const fetchNotes = async (address: string) => {
-      try {
-        const fetchedNotes = await fetchNotesFromBlockchain(address);
-        setNotes((prevNotes) => ({ ...prevNotes, [address]: fetchedNotes }));
-      } catch (error) {
-        console.error("Error fetching notes:", error);
-      }
-    };
-
-    // Example: Fetch notes for a hypothetical user address
-    // In a real app, you'd get this from auth context or props.
-    const hypotheticalUserAddress = "0x1234567890abcdef"; // Replace with actual user address
-    fetchNotes(hypotheticalUserAddress);
-  }, []);
 
 
   return (
@@ -107,65 +80,26 @@ export function SupportRoomList({ onBack, onSelectRoom }: SupportRoomListProps) 
         </div>
 
         <div className="space-y-4">
-          {rooms.map((room) => {
-            const activeUsers = getUsersInRoom(room.id);
-            return (
-              <Card
-                key={room.id}
-                className="cursor-pointer hover-elevate active-elevate-2 transition-all"
-                onClick={() => onSelectRoom(room.id)}
-                data-testid={`card-room-${room.id}`}
-              >
-                <CardHeader className="pb-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className={`${room.color}`}>{room.icon}</div>
-                      <CardTitle className="text-xl">{room.title}</CardTitle>
-                    </div>
-                    {activeUsers.length > 0 && (
-                      <Badge variant="secondary" className="gap-1">
-                        <Users className="h-3 w-3" />
-                        {activeUsers.length}
-                      </Badge>
-                    )}
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <p className="text-sm text-muted-foreground">
-                    Talk to someone who gets it
-                  </p>
-                  {activeUsers.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-xs font-medium text-muted-foreground">Active now:</p>
-                      <div className="flex flex-wrap gap-2">
-                        {activeUsers.slice(0, 3).map((user) => (
-                          <Badge key={user.address} variant="outline" className="text-xs">
-                            {user.nickname}
-                          </Badge>
-                        ))}
-                        {activeUsers.length > 3 && (
-                          <Badge variant="outline" className="text-xs">
-                            +{activeUsers.length - 3} more
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                  {/* Display notes for the specific room if available */}
-                  {notes[room.id] && notes[room.id].length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-xs font-medium text-muted-foreground">Your Notes:</p>
-                      <ul className="list-disc list-inside text-xs text-muted-foreground">
-                        {notes[room.id].map((note, index) => (
-                          <li key={index}>{note}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
+          {rooms.map((room) => (
+            <Card
+              key={room.id}
+              className="cursor-pointer hover-elevate active-elevate-2 transition-all"
+              onClick={() => onSelectRoom(room.id)}
+              data-testid={`card-room-${room.id}`}
+            >
+              <CardHeader className="pb-4">
+                <div className="flex items-center gap-4">
+                  <div className={`${room.color}`}>{room.icon}</div>
+                  <CardTitle className="text-xl">{room.title}</CardTitle>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  Talk to someone who gets it
+                </p>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       </div>
     </div>
