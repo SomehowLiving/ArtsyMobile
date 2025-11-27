@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Heart, Sparkles, Trophy, Plus, Download } from "lucide-react";
+import { ArrowLeft, Heart, Sparkles, Trophy, Plus, Download, Loader2 } from "lucide-react";
 import { aptosService } from "@/lib/aptos";
 import { useWallet } from "@/lib/WalletContext";
 
@@ -14,19 +14,17 @@ interface UserProfileProps {
   onBack: () => void;
 }
 
+interface NFT {
+  id: string;
+  title: string;
+  imageUrl: string | null;
+  collaborative: boolean;
+  created: string;
+}
+
 const AVATAR_OPTIONS = [
   "🌱", "🌙", "🎨", "🌻", "⭐", "🍃", "🌊", "🔥",
   "🦋", "🌈", "💫", "🌲"
-];
-
-// Mock NFT data - in real implementation, fetch from blockchain
-const MOCK_NFTS = [
-  { id: 1, title: "Healing Colors", created: "2 weeks ago", collaborative: true },
-  { id: 2, title: "Hope & Dreams", created: "1 week ago", collaborative: false },
-  { id: 3, title: "Shared Moment", created: "5 days ago", collaborative: true },
-  { id: 4, title: "Inner Peace", created: "3 days ago", collaborative: false },
-  { id: 5, title: "Together We Create", created: "1 day ago", collaborative: true },
-  { id: 6, title: "Reflection", created: "1 day ago", collaborative: false },
 ];
 
 export function UserProfile({
@@ -38,18 +36,21 @@ export function UserProfile({
   onBack,
 }: UserProfileProps) {
   const { account } = useWallet();
-  const [nfts, setNfts] = useState(MOCK_NFTS);
+  const [nfts, setNfts] = useState<NFT[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Fetch NFTs from blockchain in real implementation
     const fetchNFTs = async () => {
       if (account) {
         try {
-          // TODO: Replace with actual blockchain call
-          // const userNFTs = await aptosService.getUserNFTs(account);
-          // setNfts(userNFTs);
+          setLoading(true);
+          const userNFTs = await aptosService.getUserNFTs(account);
+          setNfts(userNFTs);
         } catch (error) {
           console.error("Error fetching NFTs:", error);
+          setNfts([]);
+        } finally {
+          setLoading(false);
         }
       }
     };
@@ -101,24 +102,40 @@ export function UserProfile({
             </div>
           </div>
 
-          {nfts.length > 0 ? (
+          {loading ? (
+            <Card className="p-8 text-center">
+              <Loader2 className="h-12 w-12 animate-spin mx-auto text-muted-foreground" />
+              <p className="text-muted-foreground mt-4">Loading your NFT collection...</p>
+            </Card>
+          ) : nfts.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {nfts.map((nft) => (
                 <Card
                   key={nft.id}
-                  className="overflow-hidden hover-elevate active-elevate-2 cursor-pointer"
+                  className="overflow-hidden hover-elevate active-elevate-2 cursor-pointer flex flex-col"
                   data-testid={`card-nft-${nft.id}`}
                 >
-                  {/* NFT Image Placeholder */}
-                  <div className="aspect-square bg-gradient-to-br from-primary/20 to-secondary/20 flex items-center justify-center">
-                    <div className="text-center">
-                      <Sparkles className="h-12 w-12 mx-auto text-primary/40 mb-2" />
-                      <p className="text-xs text-muted-foreground">NFT Artwork</p>
-                    </div>
+                  {/* NFT Image */}
+                  <div className="aspect-square bg-gradient-to-br from-primary/20 to-secondary/20 flex items-center justify-center relative overflow-hidden">
+                    {nft.imageUrl ? (
+                      <img
+                        src={aptosService.getIPFSUrl(nft.imageUrl)}
+                        alt={nft.title}
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = "";
+                        }}
+                      />
+                    ) : (
+                      <div className="text-center">
+                        <Sparkles className="h-12 w-12 mx-auto text-primary/40 mb-2" />
+                        <p className="text-xs text-muted-foreground">NFT Artwork</p>
+                      </div>
+                    )}
                   </div>
 
                   {/* NFT Info */}
-                  <CardContent className="pt-4 space-y-3">
+                  <CardContent className="pt-4 space-y-3 flex-1">
                     <div>
                       <h3 className="font-serif text-lg">{nft.title}</h3>
                       <p className="text-xs text-muted-foreground mt-1">

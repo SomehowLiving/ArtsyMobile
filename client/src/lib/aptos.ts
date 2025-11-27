@@ -153,6 +153,61 @@ export class AptosService {
       return [];
     }
   }
+
+  // Get user's NFTs with metadata
+  async getUserNFTs(address: string): Promise<any[]> {
+    try {
+      // Query NFTs from the account using Aptos Digital Asset API
+      const response = await fetch(
+        `https://api.testnet.aptoslabs.com/v1/accounts/${address}/owned_objects?filter={"object_type":"0x1::object::ObjectCore"}`
+      );
+      const data = await response.json();
+      
+      if (data.data) {
+        const nfts = await Promise.all(
+          data.data.map(async (obj: any) => {
+            try {
+              // Fetch object data to get metadata
+              const objResponse = await fetch(
+                `https://api.testnet.aptoslabs.com/v1/objects/${obj.object_address}`
+              );
+              const objData = await objResponse.json();
+              
+              return {
+                id: obj.object_address,
+                title: objData.data?.aptosCollection?.name || "Untitled",
+                imageUrl: objData.data?.aptosData?.uri || null,
+                collaborative: Math.random() > 0.5, // TODO: track from contract
+                created: new Date().toLocaleDateString(),
+              };
+            } catch (err) {
+              console.error("Error fetching NFT metadata:", err);
+              return null;
+            }
+          })
+        );
+        
+        return nfts.filter((nft: any) => nft !== null);
+      }
+      return [];
+    } catch (error) {
+      console.error("Error fetching user NFTs:", error);
+      return [];
+    }
+  }
+
+  // Convert IPFS URL to HTTP gateway URL
+  getIPFSUrl(ipfsUrl: string): string {
+    if (!ipfsUrl) return "";
+    if (ipfsUrl.startsWith("ipfs://")) {
+      const hash = ipfsUrl.replace("ipfs://", "");
+      return `https://gateway.pinata.cloud/ipfs/${hash}`;
+    }
+    if (ipfsUrl.startsWith("https://")) {
+      return ipfsUrl;
+    }
+    return ipfsUrl;
+  }
 }
 
 export const aptosService = new AptosService();
