@@ -35,6 +35,7 @@ export function setupSocketServer(httpServer: HttpServer) {
       socket.join(waitingRoomId);
       socket.data.roomId = roomId;
       socket.data.address = address;
+      socket.data.nickname = nickname;
       
       // Save to database
       await storage.joinRoom(socket.id, address, nickname, roomId);
@@ -55,20 +56,42 @@ export function setupSocketServer(httpServer: HttpServer) {
     });
 
     // Start a session with another user
-    socket.on("start_session", async (data: { sessionId: string; roomId: string; partnerAddress: string }) => {
-      const { sessionId, roomId, partnerAddress } = data;
+    socket.on("start_session", async (data: { sessionId: string; roomId: string; partnerAddress: string; partnerNickname: string }) => {
+      const { sessionId, roomId, partnerAddress, partnerNickname } = data;
       
-      // Remove user from waiting room (database)
-      await storage.leaveRoom(socket.id);
+      const initiatorAddress = socket.data.address;
+      const initiatorNickname = socket.data.nickname || "Anonymous";
       
-      await broadcastRoomUpdate(roomId);
+      // Find the partner's socket
+      const sockets = await io.fetchSockets();
+      const partnerSocket = sockets.find(s => s.data.address === partnerAddress && s.data.roomId === roomId);
       
-      // Join actual session
-      socket.join(sessionId);
-      socket.data.sessionId = sessionId;
-      socket.data.roomId = roomId;
-      
-      log(`Session started: ${sessionId}`, "socket");
+      if (partnerSocket) {
+        // Both users join the session
+        socket.join(sessionId);
+        partnerSocket.join(sessionId);
+        
+        socket.data.sessionId = sessionId;
+        partnerSocket.data.sessionId = sessionId;
+        
+        // Remove both from waiting room
+        await storage.leaveRoom(socket.id);
+        await storage.leaveRoom(partnerSocket.id);
+        
+        await broadcastRoomUpdate(roomId);
+        
+        // Notify partner that session started
+        partnerSocket.emit("session_started", {
+          sessionId,
+          roomId,
+          partnerNickname: initiatorNickname,
+          partnerAddress: initiatorAddress,
+        });
+        
+        log(`Session started: ${sessionId} between ${initiatorNickname} and ${partnerNickname}`, "socket");
+      } else {
+        socket.emit("partner_not_found");
+      }
     });
 
     // Join a session

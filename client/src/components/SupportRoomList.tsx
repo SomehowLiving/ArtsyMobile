@@ -24,7 +24,7 @@ interface SupportRoom {
 
 interface SupportRoomListProps {
   onBack: () => void;
-  onSelectRoom: (roomId: string) => void;
+  onSelectRoom: (roomId: string, partnerNickname?: string) => void;
 }
 
 const rooms: SupportRoom[] = [
@@ -86,10 +86,16 @@ export function SupportRoomList({ onBack, onSelectRoom }: SupportRoomListProps) 
       });
     });
 
+    // Listen for session started by partner
+    newSocket.on("session_started", (data: { sessionId: string; roomId: string; partnerNickname: string }) => {
+      setSelectedRoomId(data.roomId);
+      onSelectRoom(data.roomId, data.partnerNickname);
+    });
+
     return () => {
       newSocket.close();
     };
-  }, []);
+  }, [onSelectRoom]);
 
   const handleRoomSelect = async (roomId: string) => {
     if (socket && account) {
@@ -118,9 +124,21 @@ export function SupportRoomList({ onBack, onSelectRoom }: SupportRoomListProps) 
   };
 
   // Function to handle joining a user directly
-  const handleJoinUser = (userAddress: string) => {
-    if (selectedRoomId) {
-      onSelectRoom(selectedRoomId); // Navigate to the chat with the selected user
+  const handleJoinUser = (user: RoomUser) => {
+    if (socket && selectedRoomId && account) {
+      // Create a session between the two users
+      const sessionId = `session:${selectedRoomId}:${Date.now()}`;
+      
+      // Emit to start session with this specific user
+      socket.emit("start_session", {
+        sessionId,
+        roomId: selectedRoomId,
+        partnerAddress: user.address,
+        partnerNickname: user.nickname,
+      });
+      
+      // Navigate to chat room with session info (pass nickname)
+      onSelectRoom(selectedRoomId, user.nickname);
     }
   };
 
@@ -173,7 +191,7 @@ export function SupportRoomList({ onBack, onSelectRoom }: SupportRoomListProps) 
                           </p>
                         </div>
                         <Button
-                          onClick={() => handleJoinUser(user.address)}
+                          onClick={() => handleJoinUser(user)}
                           size="sm"
                         >
                           Start Chat

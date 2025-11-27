@@ -47,11 +47,8 @@ function AppContent() {
     supportScore: 0,
     opennessScore: 0,
   });
-  const [selectedRoom, setSelectedRoom] = useState<{
-    id: string;
-    name: string;
-    partner: string;
-  } | null>(null);
+  const [selectedRoom, setSelectedRoom] = useState<string>("");
+  const [sessionInfo, setSessionInfo] = useState<{ partnerNickname: string; roomName: string } | null>(null);
 
   const { account, connected, walletInstalled, connect, createProfile } = useWallet();
 
@@ -64,10 +61,10 @@ function AppContent() {
 
   const loadProfile = async () => {
     if (!account) return;
-    
+
     try {
       const exists = await aptosService.profileExists(account);
-      
+
       if (exists) {
         const profile = await aptosService.getProfile(account);
         if (profile) {
@@ -109,10 +106,10 @@ function AppContent() {
     try {
       // Create profile on blockchain
       await createProfile(nickname, parseInt(avatar));
-      
+
       // Wait a bit for blockchain to process
       await new Promise(resolve => setTimeout(resolve, 2000));
-      
+
       // Reload profile from blockchain to confirm
       await loadProfile();
     } catch (error) {
@@ -132,36 +129,35 @@ function AppContent() {
     }
   };
 
-  const handleSelectSupportRoom = (roomId: string) => {
-    const roomNames: Record<string, string> = {
-      "work-stress": "Work Stress",
-      anxiety: "Anxiety & Overthinking",
-      loneliness: "Loneliness & Connection",
-      relationship: "Relationship Pain",
-      motivation: "Life Direction & Motivation",
-      listen: "I just need someone to listen",
-    };
-    setSelectedRoom({
-      id: roomId,
-      name: roomNames[roomId] || "Support Room",
-      partner: "QuietRain",
-    });
-    setScreen("chat");
-  };
+  const handleSelectRoom = (roomId: string, partnerNickname?: string) => {
+    setSelectedRoom(roomId);
 
-  const handleSelectScribbleRoom = (roomId: string) => {
-    const roomNames: Record<string, string> = {
-      stress: "Draw Through Stress",
-      wordless: "Express Without Words",
-      healing: "Hope & Healing Colors",
-      doodle: "Just Wanna Doodle",
-    };
-    setSelectedRoom({
-      id: roomId,
-      name: roomNames[roomId] || "Scribble Room",
-      partner: "CafeOrbit",
-    });
-    setScreen("scribble-room");
+    // Store session info with partner nickname
+    if (partnerNickname) {
+      const roomNames: Record<string, string> = {
+        "work-stress": "Work Stress",
+        "anxiety": "Anxiety & Overthinking",
+        "loneliness": "Loneliness & Connection",
+        "relationship": "Relationship Pain",
+        "motivation": "Life Direction & Motivation",
+        "listen": "I just need someone to listen",
+        "stress": "Draw Through Stress",
+        "wordless": "Express Without Words",
+        "healing": "Hope & Healing Colors",
+        "doodle": "Just Wanna Doodle",
+      };
+
+      setSessionInfo({
+        partnerNickname,
+        roomName: roomNames[roomId] || roomId,
+      });
+    }
+
+    if (screen === "support-list") {
+      setScreen("chat");
+    } else if (screen === "scribble-list") {
+      setScreen("scribble-room");
+    }
   };
 
   const handleChatComplete = () => {
@@ -193,7 +189,7 @@ function AppContent() {
     <ThemeProvider>
       <TooltipProvider>
           {screen === "landing" && <LandingPage onStart={handleStart} />}
-          
+
           {screen === "avatar" && (
             <AvatarPicker onComplete={handleAvatarComplete} />
           )}
@@ -210,14 +206,14 @@ function AppContent() {
           {screen === "support-list" && (
             <SupportRoomList
               onBack={() => setScreen("home")}
-              onSelectRoom={handleSelectSupportRoom}
+              onSelectRoom={handleSelectRoom}
             />
           )}
 
-          {screen === "chat" && selectedRoom && (
+          {screen === "chat" && sessionInfo && (
             <ChatRoom
-              roomName={selectedRoom.name}
-              partnerName={selectedRoom.partner}
+              roomName={sessionInfo.roomName}
+              partnerName={sessionInfo.partnerNickname}
               onBack={() => setScreen("support-list")}
               onComplete={handleChatComplete}
             />
@@ -226,14 +222,14 @@ function AppContent() {
           {screen === "scribble-list" && (
             <ScribbleRoomList
               onBack={() => setScreen("home")}
-              onSelectRoom={handleSelectScribbleRoom}
+              onSelectRoom={handleSelectRoom}
             />
           )}
 
-          {screen === "scribble-room" && selectedRoom && (
+          {screen === "scribble-room" && sessionInfo && (
             <ScribbleRoom
-              roomName={selectedRoom.name}
-              partnerName={selectedRoom.partner}
+              roomName={sessionInfo.roomName}
+              partnerName={sessionInfo.partnerNickname}
               onBack={() => setScreen("scribble-list")}
               onComplete={handleScribbleComplete}
             />

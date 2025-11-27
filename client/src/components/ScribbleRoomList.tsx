@@ -22,7 +22,7 @@ interface RoomUser {
 
 interface ScribbleRoomListProps {
   onBack: () => void;
-  onSelectRoom: (roomId: string) => void;
+  onSelectRoom: (roomId: string, partnerNickname?: string) => void;
 }
 
 const rooms: ScribbleRoom[] = [
@@ -72,10 +72,16 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
       });
     });
 
+    // Listen for session started by partner
+    newSocket.on("session_started", (data: { sessionId: string; roomId: string; partnerNickname: string }) => {
+      setSelectedRoomId(data.roomId);
+      onSelectRoom(data.roomId, data.partnerNickname);
+    });
+
     return () => {
       newSocket.close();
     };
-  }, []);
+  }, [onSelectRoom]);
 
   const handleRoomSelect = async (roomId: string) => {
     if (socket && account) {
@@ -98,9 +104,18 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
     onBack();
   };
 
-  const handleJoinUser = (address: string) => {
-    if (socket && selectedRoomId) {
-      socket.emit("join_drawing_room", { roomId: selectedRoomId, targetAddress: address });
+  const handleJoinUser = (user: RoomUser) => {
+    if (socket && selectedRoomId && account) {
+      const sessionId = `session:${selectedRoomId}:${Date.now()}`;
+      
+      socket.emit("start_session", {
+        sessionId,
+        roomId: selectedRoomId,
+        partnerAddress: user.address,
+        partnerNickname: user.nickname,
+      });
+      
+      onSelectRoom(selectedRoomId, user.nickname);
     }
   };
 
@@ -156,7 +171,7 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
                           </p>
                         </div>
                         <Button
-                          onClick={() => handleJoinUser(user.address)}
+                          onClick={() => handleJoinUser(user)}
                           size="sm"
                         >
                           Draw Together
