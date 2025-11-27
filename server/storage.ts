@@ -40,6 +40,9 @@ export class DrizzleStorage implements IStorage {
   }
 
   async joinRoom(socketId: string, address: string, nickname: string, roomId: string): Promise<RoomSession> {
+    // Delete any existing session with this socket ID first to avoid duplicates
+    await db.delete(roomSessions).where(eq(roomSessions.socketId, socketId)).catch(() => {});
+    
     const session = await db.insert(roomSessions).values({
       socketId,
       address,
