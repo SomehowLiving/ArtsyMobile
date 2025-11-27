@@ -1,6 +1,6 @@
 
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { aptosService, MODULE_ADDRESS } from "./aptos";
+import { aptosService, MODULE_ADDRESS, aptos } from "./aptos";
 
 interface WalletContextType {
   account: string | null;
@@ -78,8 +78,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     };
 
     try {
-      const response = await window.aptos.signAndSubmitTransaction(payload);
-      await window.aptos.waitForTransaction(response.hash);
+      // Use the new API format
+      const response = await window.aptos.signAndSubmitTransaction({ payload });
+      
+      // Wait for transaction using the SDK
+      await aptos.waitForTransaction({
+        transactionHash: response.hash
+      });
     } catch (error) {
       console.error("Failed to create profile:", error);
       throw error;
@@ -99,8 +104,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     };
 
     try {
-      const response = await window.aptos.signAndSubmitTransaction(payload);
-      await window.aptos.waitForTransaction(response.hash);
+      const response = await window.aptos.signAndSubmitTransaction({ payload });
+      await aptos.waitForTransaction({
+        transactionHash: response.hash
+      });
     } catch (error) {
       console.error("Failed to submit feedback:", error);
       throw error;
@@ -120,8 +127,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     };
 
     try {
-      const response = await window.aptos.signAndSubmitTransaction(payload);
-      await window.aptos.waitForTransaction(response.hash);
+      const response = await window.aptos.signAndSubmitTransaction({ payload });
+      await aptos.waitForTransaction({
+        transactionHash: response.hash
+      });
     } catch (error) {
       console.error("Failed to mint scribble:", error);
       throw error;
@@ -133,16 +142,23 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       throw new Error("Wallet not connected");
     }
 
+    // Convert hex string to byte array
+    const hashBytes = new Uint8Array(
+      contentHash.match(/.{1,2}/g)?.map(byte => parseInt(byte, 16)) || []
+    );
+
     const payload = {
       type: "entry_function_payload",
       function: `${MODULE_ADDRESS}::core::add_note_hash`,
       type_arguments: [],
-      arguments: [sessionId, Array.from(Buffer.from(contentHash, 'hex'))],
+      arguments: [sessionId, Array.from(hashBytes)],
     };
 
     try {
-      const response = await window.aptos.signAndSubmitTransaction(payload);
-      await window.aptos.waitForTransaction(response.hash);
+      const response = await window.aptos.signAndSubmitTransaction({ payload });
+      await aptos.waitForTransaction({
+        transactionHash: response.hash
+      });
     } catch (error) {
       console.error("Failed to add note hash:", error);
       throw error;

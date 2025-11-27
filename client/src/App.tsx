@@ -107,11 +107,18 @@ function AppContent() {
 
   const handleAvatarComplete = async (avatar: string, nickname: string) => {
     try {
+      // Create profile on blockchain
       await createProfile(nickname, parseInt(avatar));
-      setUserProfile((prev) => ({ ...prev, avatar, nickname }));
-      setScreen("home");
+      
+      // Wait a bit for blockchain to process
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      // Reload profile from blockchain to confirm
+      await loadProfile();
     } catch (error) {
       console.error("Failed to create profile:", error);
+      // Show error to user but still try to load profile
+      await loadProfile();
     }
   };
 
