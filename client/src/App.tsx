@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { ThemeProvider } from "./components/ThemeProvider";
 import { LandingPage } from "./components/LandingPage";
 import { WalletConnectModal } from "./components/WalletConnectModal";
+import { WalletNotInstalledModal } from "./components/WalletNotInstalledModal";
 import { AvatarPicker } from "./components/AvatarPicker";
 import { HomeHub } from "./components/HomeHub";
 import { SupportRoomList } from "./components/SupportRoomList";
@@ -40,6 +41,7 @@ interface UserProfile {
 function AppContent() {
   const [screen, setScreen] = useState<Screen>("landing");
   const [showWalletModal, setShowWalletModal] = useState(false);
+  const [showWalletNotInstalledModal, setShowWalletNotInstalledModal] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile>({
     supportScore: 0,
@@ -51,7 +53,7 @@ function AppContent() {
     partner: string;
   } | null>(null);
 
-  const { account, connected, connect, createProfile } = useWallet();
+  const { account, connected, walletInstalled, connect, createProfile } = useWallet();
 
   // Load profile when wallet connects
   useEffect(() => {
@@ -87,7 +89,11 @@ function AppContent() {
   };
 
   const handleStart = () => {
-    setShowWalletModal(true);
+    if (!walletInstalled) {
+      setShowWalletNotInstalledModal(true);
+    } else {
+      setShowWalletModal(true);
+    }
   };
 
   const handleWalletConnect = async (wallet: string) => {
@@ -234,6 +240,11 @@ function AppContent() {
             open={showWalletModal}
             onClose={() => setShowWalletModal(false)}
             onConnect={handleWalletConnect}
+          />
+
+          <WalletNotInstalledModal
+            open={showWalletNotInstalledModal}
+            onClose={() => setShowWalletNotInstalledModal(false)}
           />
 
           <FeedbackModal
