@@ -24,7 +24,7 @@ interface SupportRoom {
 
 interface SupportRoomListProps {
   onBack: () => void;
-  onSelectRoom: (roomId: string, partnerNickname?: string) => void;
+  onSelectRoom: (roomId: string, sessionId?: string, partnerNickname?: string) => void;
 }
 
 const rooms: SupportRoom[] = [
@@ -89,7 +89,7 @@ export function SupportRoomList({ onBack, onSelectRoom }: SupportRoomListProps) 
     // Listen for session started by partner
     newSocket.on("session_started", (data: { sessionId: string; roomId: string; partnerNickname: string }) => {
       setSelectedRoomId(data.roomId);
-      onSelectRoom(data.roomId, data.partnerNickname);
+      onSelectRoom(data.roomId, data.sessionId, data.partnerNickname);
     });
 
     return () => {
@@ -128,7 +128,7 @@ export function SupportRoomList({ onBack, onSelectRoom }: SupportRoomListProps) 
     if (socket && selectedRoomId && account) {
       // Create a session between the two users
       const sessionId = `session:${selectedRoomId}:${Date.now()}`;
-      
+
       // Emit to start session with this specific user
       socket.emit("start_session", {
         sessionId,
@@ -136,9 +136,22 @@ export function SupportRoomList({ onBack, onSelectRoom }: SupportRoomListProps) 
         partnerAddress: user.address,
         partnerNickname: user.nickname,
       });
-      
+
       // Navigate to chat room with session info (pass nickname)
-      onSelectRoom(selectedRoomId, user.nickname);
+      onSelectRoom(selectedRoomId, sessionId, user.nickname);
+    }
+  };
+
+  const handleStartChat = (userAddress: string, userNickname: string) => {
+    if (socket && selectedRoomId) {
+      const sessionId = `session:${selectedRoomId}:${Date.now()}`;
+      socket.emit("start_session", {
+        sessionId,
+        roomId: selectedRoomId,
+        partnerAddress: userAddress,
+        partnerNickname: userNickname,
+      });
+      onSelectRoom(selectedRoomId, sessionId, userNickname);
     }
   };
 

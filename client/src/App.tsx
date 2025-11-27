@@ -48,7 +48,7 @@ function AppContent() {
     opennessScore: 0,
   });
   const [selectedRoom, setSelectedRoom] = useState<string>("");
-  const [sessionInfo, setSessionInfo] = useState<{ partnerNickname: string; roomName: string } | null>(null);
+  const [sessionInfo, setSessionInfo] = useState<{ partnerNickname: string; roomName: string; sessionId: string; } | null>(null);
 
   const { account, connected, walletInstalled, connect, createProfile } = useWallet();
 
@@ -129,7 +129,7 @@ function AppContent() {
     }
   };
 
-  const handleSelectRoom = (roomId: string, partnerNickname?: string) => {
+  const handleRoomSelect = (roomId: string, sessionId: string, partnerNickname?: string) => {
     setSelectedRoom(roomId);
 
     // Store session info with partner nickname
@@ -150,6 +150,7 @@ function AppContent() {
       setSessionInfo({
         partnerNickname,
         roomName: roomNames[roomId] || roomId,
+        sessionId,
       });
     }
 
@@ -206,7 +207,7 @@ function AppContent() {
           {screen === "support-list" && (
             <SupportRoomList
               onBack={() => setScreen("home")}
-              onSelectRoom={handleSelectRoom}
+              onSelectRoom={handleRoomSelect}
             />
           )}
 
@@ -214,6 +215,7 @@ function AppContent() {
             <ChatRoom
               roomName={sessionInfo.roomName}
               partnerName={sessionInfo.partnerNickname}
+              sessionId={sessionInfo.sessionId}
               onBack={() => setScreen("support-list")}
               onComplete={handleChatComplete}
             />
@@ -222,7 +224,7 @@ function AppContent() {
           {screen === "scribble-list" && (
             <ScribbleRoomList
               onBack={() => setScreen("home")}
-              onSelectRoom={handleSelectRoom}
+              onSelectRoom={handleRoomSelect}
             />
           )}
 
@@ -230,6 +232,7 @@ function AppContent() {
             <ScribbleRoom
               roomName={sessionInfo.roomName}
               partnerName={sessionInfo.partnerNickname}
+              sessionId={sessionInfo.sessionId}
               onBack={() => setScreen("scribble-list")}
               onComplete={handleScribbleComplete}
             />

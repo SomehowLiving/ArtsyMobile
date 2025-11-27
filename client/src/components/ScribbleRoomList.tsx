@@ -22,7 +22,7 @@ interface RoomUser {
 
 interface ScribbleRoomListProps {
   onBack: () => void;
-  onSelectRoom: (roomId: string, partnerNickname?: string) => void;
+  onSelectRoom: (roomId: string, sessionId: string, partnerNickname?: string) => void;
 }
 
 const rooms: ScribbleRoom[] = [
@@ -75,7 +75,7 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
     // Listen for session started by partner
     newSocket.on("session_started", (data: { sessionId: string; roomId: string; partnerNickname: string }) => {
       setSelectedRoomId(data.roomId);
-      onSelectRoom(data.roomId, data.partnerNickname);
+      onSelectRoom(data.roomId, data.sessionId, data.partnerNickname);
     });
 
     return () => {
@@ -104,18 +104,16 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
     onBack();
   };
 
-  const handleJoinUser = (user: RoomUser) => {
-    if (socket && selectedRoomId && account) {
+  const handleStartChat = (userAddress: string, userNickname: string) => {
+    if (socket && selectedRoomId) {
       const sessionId = `session:${selectedRoomId}:${Date.now()}`;
-      
       socket.emit("start_session", {
         sessionId,
         roomId: selectedRoomId,
-        partnerAddress: user.address,
-        partnerNickname: user.nickname,
+        partnerAddress: userAddress,
+        partnerNickname: userNickname,
       });
-      
-      onSelectRoom(selectedRoomId, user.nickname);
+      onSelectRoom(selectedRoomId, sessionId, userNickname);
     }
   };
 
@@ -157,7 +155,7 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
             <CardContent>
               {activeUsers.length === 0 ? (
                 <p className="text-muted-foreground text-center py-8">
-                  No one else here yet. Others will see you when they join!
+                  No one else here yet. You can start doodling alone!
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -171,7 +169,7 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
                           </p>
                         </div>
                         <Button
-                          onClick={() => handleJoinUser(user)}
+                          onClick={() => handleStartChat(user.address, user.nickname)}
                           size="sm"
                         >
                           Draw Together
@@ -179,6 +177,11 @@ export function ScribbleRoomList({ onBack, onSelectRoom }: ScribbleRoomListProps
                       </div>
                     </Card>
                   ))}
+                  {room.id === "doodle" && (
+                    <Button onClick={() => handleStartChat(account, "You")} className="w-full">
+                      Start Doodling Alone
+                    </Button>
+                  )}
                 </div>
               )}
             </CardContent>

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Eraser, Download } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import io, { Socket } from "socket.io-client";
 
 interface ScribbleRoomProps {
   roomName: string;
@@ -16,6 +17,7 @@ export function ScribbleRoom({ roomName, partnerName, onBack, onComplete }: Scri
   const [color, setColor] = useState("#FFD666");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const contextRef = useRef<CanvasRenderingContext2D | null>(null);
+  const socket = io("http://localhost:3001"); // Assuming your Socket.IO server is running on port 3001
 
   const colors = [
     { name: "Gold", value: "#FFD666" },
@@ -24,6 +26,8 @@ export function ScribbleRoom({ roomName, partnerName, onBack, onComplete }: Scri
     { name: "Sky", value: "#A8DADC" },
     { name: "Peach", value: "#FFB5A0" },
   ];
+
+  const lastPos = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -57,27 +61,76 @@ export function ScribbleRoom({ roomName, partnerName, onBack, onComplete }: Scri
     context.strokeStyle = color;
     context.lineWidth = 5;
     contextRef.current = context;
-  }, [color]);
+
+    // Socket.IO event listeners
+    socket.on("connect", () => {
+      console.log("Connected to server");
+      socket.emit("joinRoom", roomName);
+    });
+
+    socket.on("draw", (data) => {
+      if (!contextRef.current) return;
+      contextRef.current.strokeStyle = data.color;
+      contextRef.current.lineWidth = data.lineWidth;
+      contextRef.current.beginPath();
+      contextRef.current.moveTo(data.startX, data.startY);
+      contextRef.current.lineTo(data.endX, data.endY);
+      contextRef.current.stroke();
+    });
+
+    socket.on("clear", () => {
+      clearCanvas();
+    });
+
+    socket.on("disconnect", () => {
+      console.log("Disconnected from server");
+    });
+
+    return () => {
+      socket.off("connect");
+      socket.off("draw");
+      socket.off("clear");
+      socket.off("disconnect");
+      socket.disconnect();
+    };
+  }, [color, roomName, socket]); // Include socket in dependency array
 
   const startDrawing = ({ nativeEvent }: React.MouseEvent<HTMLCanvasElement>) => {
     const { offsetX, offsetY } = nativeEvent;
     if (!contextRef.current) return;
     contextRef.current.beginPath();
     contextRef.current.moveTo(offsetX, offsetY);
+    lastPos.current = { x: offsetX, y: offsetY };
     setIsDrawing(true);
   };
 
   const draw = ({ nativeEvent }: React.MouseEvent<HTMLCanvasElement>) => {
     if (!isDrawing || !contextRef.current) return;
     const { offsetX, offsetY } = nativeEvent;
+
+    if (lastPos.current && socket) {
+      // Send stroke to partner
+      socket.emit("draw", {
+        room: roomName,
+        startX: lastPos.current.x,
+        startY: lastPos.current.y,
+        endX: offsetX,
+        endY: offsetY,
+        color,
+        lineWidth: 5,
+      });
+    }
+
     contextRef.current.lineTo(offsetX, offsetY);
     contextRef.current.stroke();
+    lastPos.current = { x: offsetX, y: offsetY };
   };
 
   const stopDrawing = () => {
     if (!contextRef.current) return;
     contextRef.current.closePath();
     setIsDrawing(false);
+    lastPos.current = null;
   };
 
   const clearCanvas = () => {
@@ -85,6 +138,13 @@ export function ScribbleRoom({ roomName, partnerName, onBack, onComplete }: Scri
     if (!canvas || !contextRef.current) return;
     contextRef.current.clearRect(0, 0, canvas.width, canvas.height);
     console.log("Canvas cleared");
+  };
+
+  const handleClearCanvas = () => {
+    clearCanvas();
+    if (socket) {
+      socket.emit("clear", roomName);
+    }
   };
 
   const formatTime = (seconds: number) => {
@@ -169,7 +229,7 @@ export function ScribbleRoom({ roomName, partnerName, onBack, onComplete }: Scri
             <Button
               variant="outline"
               className="w-full justify-start gap-3"
-              onClick={clearCanvas}
+              onClick={handleClearCanvas}
               data-testid="button-clear"
             >
               <Eraser className="h-4 w-4" />
