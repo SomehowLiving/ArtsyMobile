@@ -173,13 +173,28 @@ export function ScribbleRoom({
       // Step 1: Create collection (one-time setup)
       toast({
         title: "Setting up...",
-        description: "Initializing NFT collection...",
+        description: "Initializing NFT collection (this may take a moment)...",
       });
+      
+      let collectionCreated = false;
       try {
         await createCollection();
+        collectionCreated = true;
+        console.log("Collection created successfully");
       } catch (err: any) {
-        // Collection might already exist - continue anyway
-        console.log("Collection setup attempt:", err?.message || err);
+        const errMsg = err?.message?.toLowerCase() || "";
+        // Only allow "already exists" errors, fail on others
+        if (errMsg.includes("already exists") || errMsg.includes("E_COLLECTION_EXISTS")) {
+          console.log("Collection already exists, continuing...");
+          collectionCreated = true;
+        } else {
+          console.error("Collection creation failed:", err?.message || err);
+          throw new Error(`Failed to set up collection: ${err?.message || "Unknown error"}`);
+        }
+      }
+
+      if (!collectionCreated) {
+        throw new Error("Collection setup failed");
       }
 
       // Step 2: Create profile if needed
@@ -191,9 +206,17 @@ export function ScribbleRoom({
         const profileExists = await aptosService.profileExists(account);
         if (!profileExists) {
           await createProfile("Artist", 0);
+          console.log("Profile created successfully");
+        } else {
+          console.log("Profile already exists");
         }
       } catch (err: any) {
-        console.log("Profile setup attempt:", err?.message || err);
+        const errMsg = err?.message?.toLowerCase() || "";
+        // Only allow "already exists" errors
+        if (!errMsg.includes("already exists") && !errMsg.includes("E_PROFILE_EXISTS")) {
+          console.error("Profile creation failed:", err?.message || err);
+          throw new Error(`Failed to set up profile: ${err?.message || "Unknown error"}`);
+        }
       }
 
       // Step 3: Upload to IPFS
