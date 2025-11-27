@@ -50,7 +50,8 @@ interface SessionInfo {
 function AppContent() {
   const [screen, setScreen] = useState<Screen>("landing");
   const [showWalletModal, setShowWalletModal] = useState(false);
-  const [showWalletNotInstalledModal, setShowWalletNotInstalledModal] = useState(false);
+  const [showWalletNotInstalledModal, setShowWalletNotInstalledModal] =
+    useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile>({
     supportScore: 0,
@@ -59,7 +60,14 @@ function AppContent() {
   const [selectedRoom, setSelectedRoom] = useState<string>("");
   const [sessionInfo, setSessionInfo] = useState<SessionInfo | null>(null);
 
-  const { account, connected, walletInstalled, connect, createProfile, submitFeedback } = useWallet();
+  const {
+    account,
+    connected,
+    walletInstalled,
+    connect,
+    createProfile,
+    submitFeedback,
+  } = useWallet();
 
   // Load profile when wallet connects
   useEffect(() => {
@@ -117,7 +125,7 @@ function AppContent() {
       await createProfile(nickname, parseInt(avatar));
 
       // Wait a bit for blockchain to process
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      await new Promise((resolve) => setTimeout(resolve, 2000));
 
       // Reload profile from blockchain to confirm
       await loadProfile();
@@ -128,7 +136,9 @@ function AppContent() {
     }
   };
 
-  const handleNavigate = (section: "support" | "scribble" | "notes" | "profile") => {
+  const handleNavigate = (
+    section: "support" | "scribble" | "notes" | "profile",
+  ) => {
     if (section === "support") {
       setScreen("support-list");
     } else if (section === "scribble") {
@@ -140,21 +150,26 @@ function AppContent() {
     }
   };
 
-  const handleRoomSelect = (roomId: string, sessionId: string, partnerNickname?: string, partnerAddress?: string) => {
+  const handleRoomSelect = (
+    roomId: string,
+    sessionId: string,
+    partnerNickname?: string,
+    partnerAddress?: string,
+  ) => {
     setSelectedRoom(roomId);
 
     // Room name mappings
     const roomNames: Record<string, string> = {
       "work-stress": "Work Stress",
-      "anxiety": "Anxiety & Overthinking",
-      "loneliness": "Loneliness & Connection",
-      "relationship": "Relationship Pain",
-      "motivation": "Life Direction & Motivation",
-      "listen": "I just need someone to listen",
-      "stress": "Draw Through Stress",
-      "wordless": "Express Without Words",
-      "healing": "Hope & Healing Colors",
-      "doodle": "Just Wanna Doodle",
+      anxiety: "Anxiety & Overthinking",
+      loneliness: "Loneliness & Connection",
+      relationship: "Relationship Pain",
+      motivation: "Life Direction & Motivation",
+      listen: "I just need someone to listen",
+      stress: "Draw Through Stress",
+      wordless: "Express Without Words",
+      healing: "Hope & Healing Colors",
+      doodle: "Just Wanna Doodle",
     };
 
     setSessionInfo({
@@ -175,7 +190,9 @@ function AppContent() {
     setShowFeedbackModal(true);
   };
 
-  const handleFeedback = async (rating: "positive" | "neutral" | "negative") => {
+  const handleFeedback = async (
+    rating: "positive" | "neutral" | "negative",
+  ) => {
     // Map feedback to type: 1 = positive/supported, 2 = neutral/nice, 3 = negative/unsafe
     const feedbackTypeMap: Record<string, number> = {
       positive: 1,
@@ -187,8 +204,12 @@ function AppContent() {
     if (sessionInfo && account) {
       try {
         const sessionIdNum = parseInt(sessionInfo.sessionId.split(":")[2]) || 0;
-        await submitFeedback(sessionInfo.partnerAddress, feedbackTypeMap[rating], sessionIdNum);
-        
+        await submitFeedback(
+          sessionInfo.partnerAddress,
+          feedbackTypeMap[rating],
+          sessionIdNum,
+        );
+
         // Reload profile to get updated scores from blockchain
         await loadProfile();
       } catch (error) {
@@ -207,88 +228,88 @@ function AppContent() {
   return (
     <ThemeProvider>
       <TooltipProvider>
-          {screen === "landing" && <LandingPage onStart={handleStart} />}
+        {screen === "landing" && <LandingPage onStart={handleStart} />}
 
-          {screen === "avatar" && (
-            <AvatarPicker onComplete={handleAvatarComplete} />
-          )}
+        {screen === "avatar" && (
+          <AvatarPicker onComplete={handleAvatarComplete} />
+        )}
 
-          {screen === "home" && userProfile.nickname && (
-            <HomeHub
-              nickname={userProfile.nickname}
-              supportScore={userProfile.supportScore}
-              opennessScore={userProfile.opennessScore}
-              onNavigate={handleNavigate}
-            />
-          )}
-
-          {screen === "profile" && userProfile.nickname && (
-            <UserProfile
-              nickname={userProfile.nickname}
-              supportScore={userProfile.supportScore}
-              opennessScore={userProfile.opennessScore}
-              totalSessions={0}
-              avatar={userProfile.avatar}
-              onBack={() => setScreen("home")}
-            />
-          )}
-
-          {screen === "support-list" && (
-            <SupportRoomList
-              onBack={() => setScreen("home")}
-              onSelectRoom={handleRoomSelect}
-            />
-          )}
-
-          {screen === "chat" && sessionInfo && (
-            <ChatRoom
-              roomName={sessionInfo.roomName}
-              partnerName={sessionInfo.partnerNickname}
-              sessionId={sessionInfo.sessionId}
-              onBack={() => setScreen("support-list")}
-              onComplete={handleChatComplete}
-            />
-          )}
-
-          {screen === "scribble-list" && (
-            <ScribbleRoomList
-              onBack={() => setScreen("home")}
-              onSelectRoom={handleRoomSelect}
-            />
-          )}
-
-          {screen === "scribble-room" && sessionInfo && (
-            <ScribbleRoom
-              roomName={sessionInfo.roomName}
-              partnerName={sessionInfo.partnerNickname}
-              sessionId={sessionInfo.sessionId}
-              onBack={() => setScreen("scribble-list")}
-              onComplete={handleScribbleComplete}
-            />
-          )}
-
-          {screen === "notes" && (
-            <NotesJournal onBack={() => setScreen("home")} />
-          )}
-
-          <WalletConnectModal
-            open={showWalletModal}
-            onClose={() => setShowWalletModal(false)}
-            onConnect={handleWalletConnect}
+        {screen === "home" && userProfile.nickname && (
+          <HomeHub
+            nickname={userProfile.nickname}
+            supportScore={userProfile.supportScore}
+            opennessScore={userProfile.opennessScore}
+            onNavigate={handleNavigate}
           />
+        )}
 
-          <WalletNotInstalledModal
-            open={showWalletNotInstalledModal}
-            onClose={() => setShowWalletNotInstalledModal(false)}
+        {screen === "profile" && userProfile.nickname && (
+          <UserProfile
+            nickname={userProfile.nickname}
+            supportScore={userProfile.supportScore}
+            opennessScore={userProfile.opennessScore}
+            totalSessions={0}
+            avatar={userProfile.avatar}
+            onBack={() => setScreen("home")}
           />
+        )}
 
-          <FeedbackModal
-            open={showFeedbackModal}
-            onClose={() => setShowFeedbackModal(false)}
-            onFeedback={handleFeedback}
+        {screen === "support-list" && (
+          <SupportRoomList
+            onBack={() => setScreen("home")}
+            onSelectRoom={handleRoomSelect}
           />
+        )}
 
-          <Toaster />
+        {screen === "chat" && sessionInfo && (
+          <ChatRoom
+            roomName={sessionInfo.roomName}
+            partnerName={sessionInfo.partnerNickname}
+            sessionId={sessionInfo.sessionId}
+            onBack={() => setScreen("support-list")}
+            onComplete={handleChatComplete}
+          />
+        )}
+
+        {screen === "scribble-list" && (
+          <ScribbleRoomList
+            onBack={() => setScreen("home")}
+            onSelectRoom={handleRoomSelect}
+          />
+        )}
+
+        {screen === "scribble-room" && sessionInfo && (
+          <ScribbleRoom
+            roomName={sessionInfo.roomName}
+            partnerName={sessionInfo.partnerNickname}
+            sessionId={sessionInfo.sessionId}
+            onBack={() => setScreen("scribble-list")}
+            onComplete={handleScribbleComplete}
+          />
+        )}
+
+        {screen === "notes" && (
+          <NotesJournal onBack={() => setScreen("home")} />
+        )}
+
+        <WalletConnectModal
+          open={showWalletModal}
+          onClose={() => setShowWalletModal(false)}
+          onConnect={handleWalletConnect}
+        />
+
+        <WalletNotInstalledModal
+          open={showWalletNotInstalledModal}
+          onClose={() => setShowWalletNotInstalledModal(false)}
+        />
+
+        <FeedbackModal
+          open={showFeedbackModal}
+          onClose={() => setShowFeedbackModal(false)}
+          onFeedback={handleFeedback}
+        />
+
+        <Toaster />
       </TooltipProvider>
     </ThemeProvider>
   );
