@@ -114,19 +114,15 @@ export function setupSocketServer(httpServer: HttpServer) {
       io.to(socket.data.sessionId).emit("show_feedback");
     });
 
-    socket.on("disconnect", () => {
+    socket.on("disconnect", async () => {
       log(`Socket disconnected: ${socket.id}`, "socket");
       
-      // Clean up from all waiting rooms
-      roomUsers.forEach((users, roomId) => {
-        const filteredUsers = users.filter(u => u.socketId !== socket.id);
-        if (filteredUsers.length > 0) {
-          roomUsers.set(roomId, filteredUsers);
-        } else {
-          roomUsers.delete(roomId);
-        }
-        broadcastRoomUpdate(roomId);
-      });
+      // Clean up from database
+      const roomId = socket.data.roomId;
+      if (roomId) {
+        await storage.leaveRoom(socket.id);
+        await broadcastRoomUpdate(roomId);
+      }
       
       if (socket.data.sessionId) {
         socket.to(socket.data.sessionId).emit("partner_left");
