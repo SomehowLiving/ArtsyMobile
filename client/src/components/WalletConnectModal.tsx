@@ -7,28 +7,23 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Wallet } from "lucide-react";
+import { useWallet } from "@aptos-labs/wallet-adapter-react";
 
 interface WalletConnectModalProps {
   open: boolean;
   onClose: () => void;
-  onConnect: (wallet: string) => void;
 }
 
-const wallets = [
-  { name: "Petra Wallet", id: "petra" },
-  { name: "Martian", id: "martian" },
-  { name: "Fewcha", id: "fewcha" },
-];
+export function WalletConnectModal({ open, onClose }: WalletConnectModalProps) {
+  const { wallets, connect } = useWallet();
 
-export function WalletConnectModal({
-  open,
-  onClose,
-  onConnect,
-}: WalletConnectModalProps) {
-  const handleConnect = (walletId: string) => {
-    console.log("Connecting to", walletId);
-    onConnect(walletId);
-    onClose();
+  const handleConnect = async (walletName: any) => {
+    try {
+      await connect(walletName);
+      onClose();
+    } catch (error) {
+      console.error("Failed to connect wallet:", error);
+    }
   };
 
   return (
@@ -38,23 +33,26 @@ export function WalletConnectModal({
           <div className="mx-auto bg-primary/10 p-4 rounded-full">
             <Wallet className="h-8 w-8 text-primary" />
           </div>
+
           <DialogTitle className="text-2xl text-center">
             Connect Wallet to Continue
           </DialogTitle>
+
           <DialogDescription className="text-center text-base">
             Your identity stays anonymous
           </DialogDescription>
         </DialogHeader>
-        
-        <div className="space-y-3 pt-4">
-          {wallets.map((wallet) => (
+
+        <div className="space-y-3 pt-6">
+          {wallets?.map((wallet) => (
             <Button
-              key={wallet.id}
+              key={wallet.name}
               variant="outline"
               className="w-full justify-center py-6 text-base hover-elevate"
-              onClick={() => handleConnect(wallet.id)}
-              data-testid={`button-wallet-${wallet.id}`}
+              onClick={() => handleConnect(wallet.name)}
+              data-testid={`button-wallet-${wallet.name}`}
             >
+              <img src={wallet.icon} alt={wallet.name} className="h-5 w-5 mr-2" />
               {wallet.name}
             </Button>
           ))}

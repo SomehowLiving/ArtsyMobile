@@ -1,218 +1,156 @@
-
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { aptosService, MODULE_ADDRESS, aptos } from "./aptos";
+import {
+  createContext,
+  useContext,
+  ReactNode,
+  useMemo,
+} from "react";
+import { useWallet as useAptosWallet } from "@aptos-labs/wallet-adapter-react";
+import { aptos, MODULE_ADDRESS } from "./aptos";
 
 interface WalletContextType {
   account: string | null;
   connected: boolean;
   walletInstalled: boolean;
   connect: () => Promise<void>;
-  disconnect: () => void;
+  disconnect: () => Promise<void>;
+  signMessage: (args: {
+    message: string;
+    nonce: string;
+  }) => Promise<{
+    signature: string;
+    fullMessage: string;
+  }>;
   createCollection: () => Promise<void>;
   createProfile: (nickname: string, avatarId: number) => Promise<void>;
-  submitFeedback: (partnerId: string, feedbackType: number, sessionId: number) => Promise<void>;
-  mintScribble: (sessionId: number, partnerId: string, roomName: string, ipfsCid: string) => Promise<void>;
+  submitFeedback: (
+    partnerId: string,
+    feedbackType: number,
+    sessionId: number
+  ) => Promise<void>;
+  mintScribble: (
+    sessionId: number,
+    partnerId: string,
+    roomName: string,
+    ipfsCid: string
+  ) => Promise<void>;
   addNoteHash: (sessionId: number, contentHash: string) => Promise<void>;
 }
 
+
 const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
-declare global {
-  interface Window {
-    aptos?: any;
-  }
-}
-
 export function WalletProvider({ children }: { children: ReactNode }) {
-  const [account, setAccount] = useState<string | null>(null);
-  const [connected, setConnected] = useState(false);
-  const [walletInstalled, setWalletInstalled] = useState(false);
+  const {
+    account,
+    connected,
+    wallets,
+    connect,
+    disconnect,
+    signAndSubmitTransaction,
+    signMessage,
+  } = useAptosWallet();
 
-  useEffect(() => {
-    // Check if wallet is installed
-    setWalletInstalled(!!window.aptos);
+  const walletInstalled = wallets.length > 0;
+  const accountAddress = account?.address?.toString() ?? null;
 
-    // Check if already connected
-    if (window.aptos) {
-      window.aptos.account().then((acc: any) => {
-        if (acc) {
-          setAccount(acc.address);
-          setConnected(true);
-        }
-      }).catch(() => {});
-    }
-  }, []);
+  const submitTx = async (payload: any) => {
+    if (!accountAddress) throw new Error("Wallet not connected");
 
-  const connect = async () => {
-    if (!window.aptos) {
-      throw new Error("Petra wallet not installed");
-    }
+    const response = await signAndSubmitTransaction({
+      sender: accountAddress,
+      data: payload,
+    });
 
-    try {
-      const response = await window.aptos.connect();
-      setAccount(response.address);
-      setConnected(true);
-    } catch (error) {
-      console.error("Failed to connect wallet:", error);
-      throw error;
-    }
-  };
-
-  const disconnect = async () => {
-    if (window.aptos) {
-      await window.aptos.disconnect();
-    }
-    setAccount(null);
-    setConnected(false);
+    await aptos.waitForTransaction({
+      transactionHash: response.hash,
+    });
   };
 
   const createCollection = async () => {
-    if (!window.aptos || !account) {
-      throw new Error("Wallet not connected");
-    }
-
-    const payload = {
-      type: "entry_function_payload",
+    await submitTx({
       function: `${MODULE_ADDRESS}::core::create_collection_entry`,
-      type_arguments: [],
-      arguments: [],
-    };
-
-    try {
-      const response = await window.aptos.signAndSubmitTransaction({ payload });
-      await aptos.waitForTransaction({
-        transactionHash: response.hash
-      });
-    } catch (error) {
-      console.error("Failed to create collection:", error);
-      throw error;
-    }
+      typeArguments: [],
+      functionArguments: [],
+    });
   };
 
   const createProfile = async (nickname: string, avatarId: number) => {
-    if (!window.aptos || !account) {
-      throw new Error("Wallet not connected");
-    }
-
-    const payload = {
-      type: "entry_function_payload",
+    await submitTx({
       function: `${MODULE_ADDRESS}::core::create_profile`,
-      type_arguments: [],
-      arguments: [nickname, avatarId],
-    };
-
-    try {
-      // Use the new API format
-      const response = await window.aptos.signAndSubmitTransaction({ payload });
-      
-      // Wait for transaction using the SDK
-      await aptos.waitForTransaction({
-        transactionHash: response.hash
-      });
-    } catch (error) {
-      console.error("Failed to create profile:", error);
-      throw error;
-    }
+      typeArguments: [],
+      functionArguments: [nickname, avatarId],
+    });
   };
 
-  const submitFeedback = async (partnerId: string, feedbackType: number, sessionId: number) => {
-    if (!window.aptos || !account) {
-      throw new Error("Wallet not connected");
-    }
-
-    const payload = {
-      type: "entry_function_payload",
+  const submitFeedback = async (
+    partnerId: string,
+    feedbackType: number,
+    sessionId: number
+  ) => {
+    await submitTx({
       function: `${MODULE_ADDRESS}::core::submit_feedback`,
-      type_arguments: [],
-      arguments: [partnerId, feedbackType, sessionId],
-    };
-
-    try {
-      const response = await window.aptos.signAndSubmitTransaction({ payload });
-      await aptos.waitForTransaction({
-        transactionHash: response.hash
-      });
-    } catch (error) {
-      console.error("Failed to submit feedback:", error);
-      throw error;
-    }
+      typeArguments: [],
+      functionArguments: [partnerId, feedbackType, sessionId],
+    });
   };
 
-  const mintScribble = async (sessionId: number, partnerId: string, roomName: string, ipfsCid: string) => {
-    if (!window.aptos || !account) {
-      throw new Error("Wallet not connected");
-    }
-
-    const payload = {
-      type: "entry_function_payload",
+  const mintScribble = async (
+    sessionId: number,
+    partnerId: string,
+    roomName: string,
+    ipfsCid: string
+  ) => {
+    await submitTx({
       function: `${MODULE_ADDRESS}::core::mint_scribble`,
-      type_arguments: [],
-      arguments: [sessionId, partnerId, roomName, ipfsCid],
-    };
-
-    try {
-      const response = await window.aptos.signAndSubmitTransaction({ payload });
-      await aptos.waitForTransaction({
-        transactionHash: response.hash
-      });
-    } catch (error) {
-      console.error("Failed to mint scribble:", error);
-      throw error;
-    }
+      typeArguments: [],
+      functionArguments: [sessionId, partnerId, roomName, ipfsCid],
+    });
   };
 
   const addNoteHash = async (sessionId: number, contentHash: string) => {
-    if (!window.aptos || !account) {
-      throw new Error("Wallet not connected");
-    }
-
-    // Convert hex string to byte array
-    const hashBytes = new Uint8Array(
-      contentHash.match(/.{1,2}/g)?.map(byte => parseInt(byte, 16)) || []
+    const hashBytes = Array.from(
+      new Uint8Array(
+        contentHash.match(/.{1,2}/g)?.map(b => parseInt(b, 16)) ?? []
+      )
     );
 
-    const payload = {
-      type: "entry_function_payload",
+    await submitTx({
       function: `${MODULE_ADDRESS}::core::add_note_hash`,
-      type_arguments: [],
-      arguments: [sessionId, Array.from(hashBytes)],
-    };
-
-    try {
-      const response = await window.aptos.signAndSubmitTransaction({ payload });
-      await aptos.waitForTransaction({
-        transactionHash: response.hash
-      });
-    } catch (error) {
-      console.error("Failed to add note hash:", error);
-      throw error;
-    }
+      typeArguments: [],
+      functionArguments: [sessionId, hashBytes],
+    });
   };
 
+  const value = useMemo(
+    () => ({
+      account: accountAddress,
+      connected,
+      walletInstalled,
+      connect: async () => {
+        await connect();
+      },
+      disconnect,
+      signMessage,
+      createCollection,
+      createProfile,
+      submitFeedback,
+      mintScribble,
+      addNoteHash,
+    }),
+    [accountAddress, connected, walletInstalled]
+  );
+
   return (
-    <WalletContext.Provider
-      value={{
-        account,
-        connected,
-        walletInstalled,
-        connect,
-        disconnect,
-        createCollection,
-        createProfile,
-        submitFeedback,
-        mintScribble,
-        addNoteHash,
-      }}
-    >
+    <WalletContext.Provider value={value}>
       {children}
     </WalletContext.Provider>
   );
 }
 
 export function useWallet() {
-  const context = useContext(WalletContext);
-  if (!context) {
+  const ctx = useContext(WalletContext);
+  if (!ctx) {
     throw new Error("useWallet must be used within WalletProvider");
   }
-  return context;
+  return ctx;
 }

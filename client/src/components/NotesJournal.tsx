@@ -24,7 +24,9 @@ export function NotesJournal({ onBack }: NotesJournalProps) {
   const [currentNote, setCurrentNote] = useState("");
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [blockchainHashes, setBlockchainHashes] = useState<string[]>([]);
-  const { account } = useWallet();
+  const { account , signMessage} = useWallet();
+  const [encryptionKey, setEncryptionKey] = useState<string | null>(null);
+
 
   // Load note hashes from blockchain on mount
   useEffect(() => {
@@ -35,6 +37,22 @@ export function NotesJournal({ onBack }: NotesJournalProps) {
     }
   }, [account]);
 
+const getEncryptionKey = async () => {
+  if (encryptionKey) return encryptionKey;
+  if (!signMessage || !account) {
+    throw new Error("Wallet not connected");
+  }
+
+  const response = await signMessage({
+    message: "empath_notes_encryption_key_v1",
+    nonce: "0",
+  });
+
+  const key = notesService.deriveKeyFromSignature(response.signature);
+  setEncryptionKey(key);
+  return key;
+};
+
   // Load notes from local storage
   useEffect(() => {
     const loadNotes = async () => {
@@ -42,17 +60,24 @@ export function NotesJournal({ onBack }: NotesJournalProps) {
         const noteMetadata = await notesService.getAllNotes();
         const loadedNotes: Note[] = [];
         
-        for (const metadata of noteMetadata) {
-          const content = await notesService.readNote(metadata.sessionId);
-          if (content) {
-            loadedNotes.push({
-              id: metadata.sessionId.toString(),
-              content,
-              timestamp: new Date(metadata.timestamp),
-              preview: content.substring(0, 50) + "...",
-            });
-          }
-        }
+        const key = await getEncryptionKey();
+
+for (const metadata of noteMetadata) {
+  const content = await notesService.readNote(
+    metadata.sessionId,
+    key
+  );
+
+  if (content) {
+    loadedNotes.push({
+      id: metadata.sessionId.toString(),
+      content,
+      timestamp: new Date(metadata.timestamp),
+      preview: content.substring(0, 50) + "...",
+    });
+  }
+}
+
         
         setNotes(loadedNotes);
       } catch (error) {
@@ -64,27 +89,31 @@ export function NotesJournal({ onBack }: NotesJournalProps) {
   }, []);
 
 
-  const handleSaveNote = async () => {
-    if (currentNote.trim()) {
-      const sessionId = Date.now();
 
-      try {
-        await notesService.saveNote(sessionId, currentNote);
+const handleSaveNote = async () => {
+  if (!currentNote.trim() || !account) return;
 
-        const newNote: Note = {
-          id: sessionId.toString(),
-          content: currentNote,
-          timestamp: new Date(),
-          preview: currentNote.substring(0, 50) + "...",
-        };
-        setNotes([newNote, ...notes]);
-        setCurrentNote("");
-        setSelectedNoteId(null);
-      } catch (error) {
-        console.error("Failed to save note:", error);
-      }
-    }
-  };
+  try {
+    const sessionId = Date.now();
+    const key = await getEncryptionKey();
+
+    await notesService.saveNote(sessionId, currentNote, key);
+
+    const newNote: Note = {
+      id: sessionId.toString(),
+      content: currentNote,
+      timestamp: new Date(),
+      preview: currentNote.substring(0, 50) + "...",
+    };
+
+    setNotes([newNote, ...notes]);
+    setCurrentNote("");
+    setSelectedNoteId(null);
+  } catch (error) {
+    console.error("Failed to save note:", error);
+  }
+};
+
 
   const handleSelectNote = (note: Note) => {
     setSelectedNoteId(note.id);

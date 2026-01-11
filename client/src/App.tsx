@@ -15,6 +15,8 @@ import { NotesJournal } from "./components/NotesJournal";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { AptosWalletAdapterProvider } from "@aptos-labs/wallet-adapter-react";
+import { Network } from "@aptos-labs/ts-sdk";
 import { queryClient } from "./lib/queryClient";
 import { WalletProvider, useWallet } from "./lib/WalletContext";
 import { aptosService } from "./lib/aptos";
@@ -102,13 +104,26 @@ function AppContent() {
     }
   };
 
-  const handleStart = () => {
-    if (!walletInstalled) {
-      setShowWalletNotInstalledModal(true);
-    } else {
-      setShowWalletModal(true);
-    }
-  };
+  // const handleStart = () => {
+  //   if (!walletInstalled) {
+  //     setShowWalletNotInstalledModal(true);
+  //   } else {
+  //     setShowWalletModal(true);
+  //   }
+  // };
+const handleStart = () => {
+  if (connected) {
+    // Wallet already connected → proceed immediately
+    loadProfile();
+    return;
+  }
+
+  if (!walletInstalled) {
+    setShowWalletNotInstalledModal(true);
+  } else {
+    setShowWalletModal(true);
+  }
+};
 
   const handleWalletConnect = async (wallet: string) => {
     try {
@@ -292,11 +307,15 @@ function AppContent() {
           <NotesJournal onBack={() => setScreen("home")} />
         )}
 
-        <WalletConnectModal
+        {/* <WalletConnectModal
           open={showWalletModal}
           onClose={() => setShowWalletModal(false)}
           onConnect={handleWalletConnect}
-        />
+        /> */}
+<WalletConnectModal
+  open={showWalletModal}
+  onClose={() => setShowWalletModal(false)}
+/>
 
         <WalletNotInstalledModal
           open={showWalletNotInstalledModal}
@@ -315,12 +334,15 @@ function AppContent() {
   );
 }
 
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <WalletProvider>
-        <AppContent />
-      </WalletProvider>
+      <AptosWalletAdapterProvider autoConnect>
+        <WalletProvider>
+          <AppContent />
+        </WalletProvider>
+      </AptosWalletAdapterProvider>
     </QueryClientProvider>
   );
 }

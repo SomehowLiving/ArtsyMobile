@@ -11,7 +11,10 @@
     "db:push": "drizzle-kit push"
   },
   "dependencies": {
-    "@aptos-labs/ts-sdk": "^5.1.5",
+    "@aptos-labs/ts-sdk": "^5.2.0",
+    "@aptos-labs/wallet-adapter-ant-design": "^5.3.8",
+    "@aptos-labs/wallet-adapter-core": "^1.0.0",
+    "@aptos-labs/wallet-adapter-react": "^7.2.5",
     "@hookform/resolvers": "^3.10.0",
     "@jridgewell/trace-mapping": "^0.3.25",
     "@neondatabase/serverless": "^0.10.4",
@@ -51,6 +54,7 @@
     "connect-pg-simple": "^10.0.0",
     "crypto-js": "^4.2.0",
     "date-fns": "^3.6.0",
+    "dotenv": "^17.2.3",
     "drizzle-orm": "^0.39.1",
     "drizzle-zod": "^0.7.0",
     "embla-carousel-react": "^8.6.0",

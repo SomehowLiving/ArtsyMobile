@@ -101,19 +101,33 @@ export function SupportRoomList({ onBack, onSelectRoom }: SupportRoomListProps) 
     };
   }, [onSelectRoom]);
 
-  const handleRoomSelect = async (roomId: string) => {
-    if (socket && account) {
-      const profile = await window.aptos?.getAccount();
-      const nickname = profile?.address?.slice(-4) || "Anonymous";
-      socket.emit("join_waiting_room", {
-        roomId,
-        address: account,
-        nickname,
-      });
-      setSelectedRoomId(roomId);
-      // Removed the onSelectRoom call here to keep the user in the waiting room
-    }
-  };
+  // const handleRoomSelect = async (roomId: string) => {
+  //   if (socket && account) {
+  //     const profile = await window.aptos?.getAccount();
+  //     const nickname = profile?.address?.slice(-4) || "Anonymous";
+  //     socket.emit("join_waiting_room", {
+  //       roomId,
+  //       address: account,
+  //       nickname,
+  //     });
+  //     setSelectedRoomId(roomId);
+  //     // Removed the onSelectRoom call here to keep the user in the waiting room
+  //   }
+  // };
+
+  const handleRoomSelect = (roomId: string) => {
+  if (!socket || !account) return;
+
+  const nickname = account.slice(-4);
+
+  socket.emit("join_waiting_room", {
+    roomId,
+    address: account,
+    nickname,
+  });
+
+  setSelectedRoomId(roomId);
+};
 
   const handleBack = () => {
     if (socket && selectedRoomId) {
